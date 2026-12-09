@@ -123,6 +123,8 @@
 - Unity の通信には、ngrok の警告ページで止められないようにヘッダー `ngrok-skip-browser-warning: true` を付ける（`ApiClient`：イハ）。
 - けんじの PC が起動していて、サーバーと ngrok が動いている間だけつながる。つながらないときはけんじに連絡する。
 - Python は **3.10 以上**（DB で SQLite の `RETURNING` を使うため）。本番はけんじの PC の 3.15。
+- 動作確認済み（らいと、2026-12-10）：Python 3.15.2 / mediapipe 1.3.0 / opencv-python 5.1.0。姿勢推定は mediapipe の `PoseLandmarker`（Tasks API）を使う（古い `mp.solutions` は 1.x で無くなった）。初回は `.task` モデルファイルのダウンロードが必要。
+- Unity は **6000.6.12f1**（Unity 6、URP 17.6.0、Input System 1.20.1）。全員この版で開く（`unity/ProjectSettings/ProjectVersion.txt`）。
 - 初めての PC での準備（venv・ngrok のインストール）は `server/README.md`。
 
 ### 起動手順（毎回）
@@ -157,4 +159,3 @@ ngrok http --url=<固定ドメイン> 8000
 
 ## 未決事項（決まったら担当表へ移す）
 - 叫びの判定基準の中身 — まっちゃん
-- Unity のバージョン — イハ（Python は「サーバー環境」に記載）
