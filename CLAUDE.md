@@ -122,7 +122,32 @@
 - Unity の通信には、ngrok の警告ページで止められないようにヘッダー `ngrok-skip-browser-warning: true` を付ける（`ApiClient`：イハ）。
 - けんじの PC が起動していて、サーバーと ngrok が動いている間だけつながる。つながらないときはけんじに連絡する。
 - Python は **3.10 以上**（DB で SQLite の `RETURNING` を使うため）。本番はけんじの PC の 3.15。
-- 起動手順は `server/README.md`。
+- 初めての PC での準備（venv・ngrok のインストール）は `server/README.md`。
+
+### 起動手順（毎回）
+PowerShell の窓を2つ開き、**同じ PC で**両方動かす。
+```powershell
+# 窓1：サーバー
+cd <リポジトリ>\server
+.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+# 窓2：公開（固定ドメインはチャットで共有したもの）
+ngrok http --url=<固定ドメイン> 8000
+```
+- 窓1に `Uvicorn running on http://0.0.0.0:8000`、窓2に `Session Status  online` と出れば起動完了。
+- 確認：スマホかブラウザで `https://<固定ドメイン>/health` を開き、`{"status":"ok"}` が出れば OK。
+- 止めるときは各窓で `Ctrl + C`。
+- pull して `requirements.txt` が変わっていたら、起動前に `.venv\Scripts\python -m pip install -r requirements.txt`。
+
+### 注意事項
+- **窓は2つとも開いたままにする**。閉じる・PC がスリープすると止まり、スマホには `ERR_NGROK_3200`（endpoint is offline）が出る。使う間はスリープしない設定にする。
+- **窓1と窓2は同じ PC で動かす**（ngrok はその PC の 8000 番を公開する仕組み）。
+- **別の PC で動かす場合**
+  - その PC で `server/README.md` の初回準備をする。
+  - 固定 URL はけんじの ngrok アカウントに付いているので、けんじの authtoken を登録する（別アカウントだと URL が変わり、Unity の接続先も変わる）。authtoken はパスワードと同じ扱いで、Git やチャットに載せない。
+  - 無料プランでは同じ URL を2台で同時に公開できない。切り替えるときは前の PC の ngrok を止める。
+  - **データ（ユーザー・すれちがい記録・動画・音声）は PC ごとに別**（`server/data/`）。続けて使うなら `server/data/` をフォルダごとコピーする。
+- 基本はけんじの PC に固定し、他の PC は予備にする。
+- `server/data/app.db` を消すと全員のユーザーが消える。
 
 ## デモ用（発表当日の対策）
 - 屋内は GPS の誤差が大きい：判定半径は設定で変えられるようにする（けんじ）。
