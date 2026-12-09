@@ -1,8 +1,10 @@
 import wave
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
-from app.core import storage
+from app import judge
+from app.core import db, storage
 
 router = APIRouter(prefix="/media")
 MAX_BYTES = 20 * 1024 * 1024
@@ -11,6 +13,9 @@ MAX_BYTES = 20 * 1024 * 1024
 @router.post("/{user_id}")
 async def upload(user_id: str, video: UploadFile = File(...), audio: UploadFile = File(...),
                  text: str = Form("")):
+    user = db.get_user(user_id)
+    if user is None:
+        raise HTTPException(404, "user not found")
     for f in (video, audio):
         if f.size is not None and f.size > MAX_BYTES:
             raise HTTPException(413, "file too large")
@@ -20,6 +25,11 @@ async def upload(user_id: str, video: UploadFile = File(...), audio: UploadFile 
         storage.save_bytes(user_id, "text.txt", text.encode("utf-8"))
     except ValueError:  # storage が使えない user_id を拒否した時
         raise HTTPException(400, "bad user_id")
+    try:  # 判定は重いので別スレッドで（サーバーを止めない）
+        r = await run_in_threadpool(judge.evaluate, str(storage.file_path(user_id, "audio.wav")), text, user["gender"])
+    except Exception:  # 音声が読めない等。ファイルは保存済みのまま
+        raise HTTPException(422, "could not judge audio")
+    db.save_judge_result(user_id, r["color"], r["level"])
     return {"status": "ok"}
 
 
