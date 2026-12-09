@@ -1,9 +1,10 @@
+import logging
 import wave
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from app import judge
+from app import judge, media
 from app.core import db, storage
 
 router = APIRouter(prefix="/media")
@@ -30,6 +31,11 @@ async def upload(user_id: str, video: UploadFile = File(...), audio: UploadFile 
     except Exception:  # 音声が読めない等。ファイルは保存済みのまま
         raise HTTPException(422, "could not judge audio")
     db.save_judge_result(user_id, r["color"], r["level"])
+    try:  # 姿勢推定も別スレッドで。失敗しても判定結果は残し、motion_url を null のままにする
+        await run_in_threadpool(media.extract_motion, str(storage.file_path(user_id, "video.mp4")),
+                                str(storage.file_path(user_id, "motion.json")))
+    except Exception:
+        logging.getLogger(__name__).exception("pose estimation failed")
     return {"status": "ok"}
 
 

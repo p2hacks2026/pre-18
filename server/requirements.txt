@@ -5,3 +5,5 @@ uvicorn[standard]>=0.30
 python-multipart>=0.0.9   # 動画・音声のアップロード（フォーム送信）を受け取るのに必要
 numpy>=2.0                # まっちゃん：音声解析（judge/）
 soundfile>=0.12           # まっちゃん：wav の読み込み（judge/）
+mediapipe>=1.3            # らいと：姿勢推定（media/）
+opencv-python>=5.1        # らいと：動画の読み込み（media/）
