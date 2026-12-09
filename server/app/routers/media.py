@@ -1,3 +1,5 @@
+import wave
+
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.core import storage
@@ -19,3 +21,24 @@ async def upload(user_id: str, video: UploadFile = File(...), audio: UploadFile 
     except ValueError:  # storage が使えない user_id を拒否した時
         raise HTTPException(400, "bad user_id")
     return {"status": "ok"}
+
+
+@router.get("/{user_id}")
+def info(user_id: str):
+    try:
+        video, audio, motion = (storage.file_path(user_id, n) for n in ("video.mp4", "audio.wav", "motion.json"))
+    except ValueError:
+        raise HTTPException(400, "bad user_id")
+    if not (video.exists() and audio.exists()):
+        raise HTTPException(404, "not found")
+    try:
+        with wave.open(str(audio)) as w:
+            duration = w.getnframes() / w.getframerate()
+    except (wave.Error, EOFError):  # 短い壊れたファイルは EOFError
+        raise HTTPException(422, "audio is not wav")
+    return {
+        "video_url": storage.file_url(user_id, video.name),
+        "audio_url": storage.file_url(user_id, audio.name),
+        "motion_url": storage.file_url(user_id, motion.name) if motion.exists() else None,  # 姿勢推定が出来るまで null
+        "duration": duration,
+    }
