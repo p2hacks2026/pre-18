@@ -1,0 +1,5 @@
+# サーバーに必要なライブラリ。インストール：pip install -r requirements.txt
+# 【変更ポイント】らいと（姿勢推定）・まっちゃん（音声解析）が使うライブラリもここに足す
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9   # 動画・音声のアップロード（フォーム送信）を受け取るのに必要

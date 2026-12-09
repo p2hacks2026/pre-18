@@ -78,6 +78,11 @@
 ### サーバー内部の関数
 - まっちゃん → らいとが呼ぶ：`judge.evaluate(audio_path: str, text: str, gender: str) -> {"color": "#RRGGBB", "level": int}`
   - `POST /media` の受信後にらいとが呼び、結果をイハの DB 関数でユーザーに保存する。
+- イハ → らいとが呼ぶ（`app/core/`）：
+  - `db.save_judge_result(user_id: str, color: str, level: int) -> bool`（ユーザーがいなければ `False`）
+  - `db.get_user(user_id: str) -> dict | None`（`gender` もここから取れる）
+  - `await storage.save_upload(user_id: str, filename: str, upload: UploadFile) -> Path`
+  - `storage.file_url(user_id: str, filename: str) -> str`（例：`/files/<user_id>/video.mp4`）
 
 ### 声の判定方針
 - 判定材料は **音声の数値**（音量・長さ・声の高さと抑揚・声質）＋ **本人が入力したテキスト**。音声認識（文字起こし）は使わない（叫び声は認識精度が低いため）。
