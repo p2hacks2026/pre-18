@@ -75,6 +75,12 @@
 | `POST /location` | イハ | `user_id`, `lat`, `lng`, `timestamp` | 新しくすれちがった `user_id` の一覧 |
 | `GET /passings/{user_id}` | イハ | – | `[{user_id, name, count, last_date}]` |
 
+### アニメ用データ（`motion_url` が返す JSON）
+- サーバー（らいと）は姿勢推定の結果を**関節座標のまま**返す。ボーン回転への変換は Unity 側の `ShoutPlayer`（らいと）で行う。
+- 形式：`{"format": "mediapipe33", "fps": 30, "frames": [[[x, y, z], ...33点], ...]}`
+  - 座標は MediaPipe の world landmarks（単位 m、腰中心）。点の並びは MediaPipe Pose の 33 点の順。
+- 骨格（るか）への対応は Unity 側だけで調整する。Humanoid のボーン名で足りない・座標系が合わない場合は、るかが PR にコメントする。
+
 ### サーバー内部の関数
 - まっちゃん → らいとが呼ぶ：`judge.evaluate(audio_path: str, text: str, gender: str) -> {"color": "#RRGGBB", "level": int}`
   - `POST /media` の受信後にらいとが呼び、結果をイハの DB 関数でユーザーに保存する。
@@ -112,5 +118,4 @@
 ## 未決事項（決まったら担当表へ移す）
 - サーバーをどこで動かすか（クラウド／誰かのPC）— イハ
 - 叫びの判定基準の中身 — まっちゃん
-- アニメ用データの形式 — らいと（るかの骨格と合わせる）
 - Unity・Python のバージョン — けんじ・イハ
