@@ -207,16 +207,16 @@ def pop_new_passings(user_id: str) -> list[str]:
     ここで受け取れる（両方のスマホであいさつ演出が出る）。
     """
     with connect() as conn:
+        # 「知らせた」に変えた行の other_id だけをそのまま返す（読む＋変えるを1回で）。
+        # 2回に分けると、その間に増えた行が「返さないまま知らせた扱い」になってしまう。
         rows = conn.execute(
-            "SELECT other_id FROM passings WHERE user_id = ? AND notified = 0"
-            " ORDER BY created_at",
+            "UPDATE passings SET notified = 1 WHERE user_id = ? AND notified = 0"
+            " RETURNING other_id, created_at",
             (user_id,),
         ).fetchall()
-        conn.execute(
-            "UPDATE passings SET notified = 1 WHERE user_id = ? AND notified = 0",
-            (user_id,),
-        )
     conn.close()
+    # RETURNING は並び順を決められないので、Python で古い順に並べる
+    rows.sort(key=lambda r: r["created_at"])
     # 同じ相手が複数日ぶん溜まっていても1回だけ返す
     return list(dict.fromkeys(r["other_id"] for r in rows))
 
