@@ -30,8 +30,8 @@
 
 | 人 | フロント（Unity / C#） | バック（Python） | 素材 |
 |---|---|---|---|
-| イハ | すれちがい：位置取得と送信 `Passing/`<br>広場：配置、自キャラ移動、画面内の人だけ叫ばせる制御 `Plaza/` | サーバー土台・DB・ファイル保存 `core/`<br>ユーザー登録API `routers/users.py`<br>すれちがい照合・1日1回の判定・デモ用デバッグAPI `routers/passing.py`<br>発表当日のサーバー環境 | – |
-| けんじ | Unity土台（バージョン、フォルダ、Git設定、シーン構成、画面遷移）・通信の共通部分 `Common/`<br>キャラメイク画面（名前・性別の選択を含む） `CharacterMake/`<br>全体UI・すれちがい回数画面・デモ用ボタン `UI/` | – （通信の形はイハと合わせる） | – |
+| けんじ | すれちがい：位置取得と送信 `Passing/`<br>広場：配置、自キャラ移動、画面内の人だけ叫ばせる制御 `Plaza/` | サーバー土台・DB・ファイル保存 `core/`<br>ユーザー登録API `routers/users.py`<br>すれちがい照合・1日1回の判定・デモ用デバッグAPI `routers/passing.py`<br>発表当日のサーバー環境 | – |
+| イハ | Unity土台（バージョン、フォルダ、Git設定、シーン構成、画面遷移）・通信の共通部分 `Common/`<br>キャラメイク画面（名前・性別の選択を含む） `CharacterMake/`<br>全体UI・すれちがい回数画面・デモ用ボタン `UI/` | – （通信の形はけんじと合わせる） | – |
 | らいと | 録画・アフレコ・叫んだ言葉のテキスト入力・プレビュー・撮り直し・アップロード `Recording/`<br>キャラにモーションを当てて声と再生する `ShoutPlayer` `Motion/`<br>すれちがい時のあいさつ演出 `Greeting/` | 動画・音声の受け取りAPI `routers/media.py`<br>姿勢推定→アニメ用データ `media/` | – |
 | まっちゃん | ダンジョン（進行・戦闘・ダメージ計算） `Dungeon/` | 判定基準の作成・音声解析（音量・声の高さ・声質などの数値）・判定（色とレベル） `judge/` | – |
 | るか | 色・レベル表示エフェクト `Art/` | – | Blender キャラ（Humanoid 骨格・着せ替えパーツ）`blender/`<br>**最初に仮モデル1体**<br>広場・ダンジョンの3D素材 `Art/` |
@@ -41,19 +41,19 @@
 ### シーンの担当（シーンは1人だけが編集する）
 | シーン | 担当 |
 |---|---|
-| Title / CharacterMake / PassingList | けんじ |
+| Title / CharacterMake / PassingList | イハ |
 | Recording / Greeting | らいと |
-| Plaza | イハ |
+| Plaza | けんじ |
 | Dungeon | まっちゃん |
 
 ## フォルダ構成
 ```
 /CLAUDE.md
-/unity/                     Unity プロジェクト（けんじが作成）
+/unity/                     Unity プロジェクト（イハが作成）
   Assets/_Project/<機能名>/   上の担当表どおり
-/server/                    FastAPI（イハが作成）
-  app/main.py               ルーター登録のみ（イハ）
-  app/core/                 設定・DB・共通処理（イハ）
+/server/                    FastAPI（けんじが作成）
+  app/main.py               ルーター登録のみ（けんじ）
+  app/core/                 設定・DB・共通処理（けんじ）
   app/routers/              API（ファイルごとに担当）
   app/media/                姿勢推定など（らいと）
   app/judge/                音声解析・判定（まっちゃん）
@@ -68,14 +68,14 @@
 ### API（サーバー）
 | メソッド・パス | 担当 | 送る | 返す |
 |---|---|---|---|
-| `POST /users` | イハ | `name`, `gender`(`male`/`female`/`other`), `avatar`(JSON) | `user_id` |
-| `GET /users/{user_id}` | イハ | – | `name`, `avatar`, `color`, `level` |
+| `POST /users` | けんじ | `name`, `gender`(`male`/`female`/`other`), `avatar`(JSON) | `user_id` |
+| `GET /users/{user_id}` | けんじ | – | `name`, `avatar`, `color`, `level` |
 | `POST /media/{user_id}` | らいと | `video`(mp4), `audio`(wav), `text`(叫んだ言葉) | `status` |
 | `GET /media/{user_id}` | らいと | – | `video_url`, `audio_url`, `motion_url`, `duration` |
-| `POST /location` | イハ | `user_id`, `lat`, `lng`, `timestamp`(Unix 秒) | `{user_ids: [...]}` 新しくすれちがった相手（無ければ `[]`） |
-| `GET /passings/{user_id}` | イハ | – | `{passings: [{user_id, name, count, last_date}]}` |
-| `POST /debug/pass` | イハ | `user_id`, `other_id`(省略でランダム) | `{other_id, created}` |
-| `POST /debug/reset-today` | イハ | `user_id`(省略で全員) | `{deleted}` |
+| `POST /location` | けんじ | `user_id`, `lat`, `lng`, `timestamp`(Unix 秒) | `{user_ids: [...]}` 新しくすれちがった相手（無ければ `[]`） |
+| `GET /passings/{user_id}` | けんじ | – | `{passings: [{user_id, name, count, last_date}]}` |
+| `POST /debug/pass` | けんじ | `user_id`, `other_id`(省略でランダム) | `{other_id, created}` |
+| `POST /debug/reset-today` | けんじ | `user_id`(省略で全員) | `{deleted}` |
 
 - 一覧は Unity の `JsonUtility` で読めるように `{キー: [...]}` で包んで返す。
 - `POST /location` はアプリを開いている間、数十秒ごとに送る（2分送らないと照合対象から外れる）。
@@ -88,8 +88,8 @@
 
 ### サーバー内部の関数
 - まっちゃん → らいとが呼ぶ：`judge.evaluate(audio_path: str, text: str, gender: str) -> {"color": "#RRGGBB", "level": int}`
-  - `POST /media` の受信後にらいとが呼び、結果をイハの DB 関数でユーザーに保存する。
-- イハ → らいとが呼ぶ（`app/core/`）：
+  - `POST /media` の受信後にらいとが呼び、結果をけんじの DB 関数でユーザーに保存する。
+- けんじ → らいとが呼ぶ（`app/core/`）：
   - `db.save_judge_result(user_id: str, color: str, level: int) -> bool`（ユーザーがいなければ `False`）
   - `db.get_user(user_id: str) -> dict | None`（`gender` もここから取れる）
   - `await storage.save_upload(user_id: str, filename: str, upload: UploadFile) -> Path`
@@ -100,11 +100,11 @@
 - 生成AIは使わない（結果がぶれる・有料のため）。感情認識モデルは余裕があれば「感情の強さ」として追加する程度。
 - 声の高さは `gender` ごとの基準で判定する。`other` は男女を合わせた平均を基準にする。
 - 性別だけでは個人差を吸収しきれない。精度を上げたい場合は、登録時に「普段の声で一言」録ってその人の基準にする方法がある（工程が増えるため今回は性別のみ）。
-- 性別の選択画面には「声の判定に使います」と一言添える（けんじ）。
+- 性別の選択画面には「声の判定に使います」と一言添える（イハ）。
 
 ### Unity の公開機能
-- `UserSession.UserId`（けんじ）：自分のユーザーID。どこからでも参照できる。
-- `ApiClient`（けんじ）：サーバー通信の共通部分。各自はこれを通して通信する。
+- `UserSession.UserId`（イハ）：自分のユーザーID。どこからでも参照できる。
+- `ApiClient`（イハ）：サーバー通信の共通部分。各自はこれを通して通信する。
 - `ShoutPlayer.Play(string userId, Action onComplete)`（らいと）：そのユーザーのキャラが叫び＋モーションを再生する。広場・あいさつ・ダンジョンはこれを呼ぶだけ。
 - キャラモデル（るか）：FBX、Humanoid 骨格、Tポーズ、1単位=1m。
 
@@ -116,11 +116,11 @@
 - 動画・音声・モデル・画像は Git LFS。`.env` や鍵は絶対に上げない。
 
 ## デモ用（発表当日の対策）
-- 屋内は GPS の誤差が大きい：判定半径は設定で変えられるようにする（イハ）。
-- 「すれちがった扱いにする」「1日1回の制限を解除する」デバッグ機能：サーバー側イハ、ボタンはけんじ。
+- 屋内は GPS の誤差が大きい：判定半径は設定で変えられるようにする（けんじ）。
+- 「すれちがった扱いにする」「1日1回の制限を解除する」デバッグ機能：サーバー側けんじ、ボタンはイハ。
 - iPhone は無料 Apple ID だと7日で起動できなくなる。発表直前に入れ直す。
 
 ## 未決事項（決まったら担当表へ移す）
-- サーバーをどこで動かすか（クラウド／誰かのPC）— イハ
+- サーバーをどこで動かすか（クラウド／誰かのPC）— けんじ
 - 叫びの判定基準の中身 — まっちゃん
-- Unity・Python のバージョン — けんじ・イハ
+- Unity・Python のバージョン — イハ・けんじ
