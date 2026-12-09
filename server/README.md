@@ -19,6 +19,8 @@ server/
   app/core/config.py   設定（保存先・すれちがい判定半径など）（イハ）
   app/core/db.py       DB の読み書き（イハ）
   app/core/storage.py  ファイル保存・URL 作成（イハ）
+  app/routers/users.py   ユーザー登録 API（イハ）
+  app/routers/passing.py すれちがい API・デモ用デバッグ API（イハ）
   app/routers/         API（ファイルごとに担当）
   app/media/           姿勢推定（らいと）
   app/judge/           音声解析・判定（まっちゃん）

@@ -7,6 +7,9 @@ DB の読み書きはすべてこのファイルの関数を通す。他の人�
   1. 接続     … connect()
   2. テーブル … init_db()   ← テーブルを足すときはここ
   3. ユーザー … create_user() / get_user() / save_judge_result()
+  4. 位置     … save_location() / get_recent_locations()
+  5. すれちがい … add_passing() / pop_new_passings() / list_passings()
+                 / delete_passings_on() / list_other_user_ids()
 """
 
 import json
@@ -59,7 +62,27 @@ def init_db() -> None:
                 created_at TEXT NOT NULL       -- 登録日時（UTC、ISO 形式）
             );
 
-            -- 【変更ポイント】すれちがい用のテーブルは routers/passing.py を作るときにここへ足す
+            -- 各ユーザーの「最後に送られてきた位置」だけを持つ（1人1行、送るたびに上書き）
+            CREATE TABLE IF NOT EXISTS locations (
+                user_id     TEXT PRIMARY KEY,
+                lat         REAL NOT NULL,     -- 緯度
+                lng         REAL NOT NULL,     -- 経度
+                measured_at REAL NOT NULL,     -- スマホが位置を測った時刻（Unix 秒、参考用）
+                received_at REAL NOT NULL      -- サーバーが受け取った時刻（Unix 秒、照合に使う）
+            );
+
+            -- すれちがいの記録。A と B がすれちがうと (A→B) と (B→A) の2行ができる。
+            -- UNIQUE(user_id, other_id, date) で「同じ相手とは1日1回」を DB が保証する。
+            CREATE TABLE IF NOT EXISTS passings (
+                user_id    TEXT NOT NULL,      -- 自分
+                other_id   TEXT NOT NULL,      -- すれちがった相手
+                date       TEXT NOT NULL,      -- すれちがった日（"2026-12-09"、日本時間）
+                notified   INTEGER NOT NULL DEFAULT 0,  -- 自分のスマホに知らせたら 1
+                created_at REAL NOT NULL,      -- 記録した時刻（Unix 秒）
+                UNIQUE (user_id, other_id, date)
+            );
+
+            -- 【変更ポイント】新しいテーブルはここに足す
             """
         )
     conn.close()
@@ -120,3 +143,128 @@ def save_judge_result(user_id: str, color: str, level: int) -> bool:
         )
     conn.close()
     return cur.rowcount == 1
+
+
+# ---------------------------------------------------------------------------
+# 4. 位置
+# ---------------------------------------------------------------------------
+def save_location(
+    user_id: str, lat: float, lng: float, measured_at: float, received_at: float
+) -> None:
+    """ユーザーの最新位置を保存する（前の位置は上書き）。"""
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO locations (user_id, lat, lng, measured_at, received_at)"
+            " VALUES (?, ?, ?, ?, ?)"
+            " ON CONFLICT(user_id) DO UPDATE SET"
+            "   lat = excluded.lat, lng = excluded.lng,"
+            "   measured_at = excluded.measured_at, received_at = excluded.received_at",
+            (user_id, lat, lng, measured_at, received_at),
+        )
+    conn.close()
+
+
+def get_recent_locations(since: float, exclude_user_id: str) -> list[dict]:
+    """since（Unix 秒）以降に位置を送ってきた人の位置一覧。自分は除く。
+
+    返す形：[{"user_id", "lat", "lng"}, ...]
+    """
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT user_id, lat, lng FROM locations"
+            " WHERE received_at >= ? AND user_id != ?",
+            (since, exclude_user_id),
+        ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+# ---------------------------------------------------------------------------
+# 5. すれちがい
+# ---------------------------------------------------------------------------
+def add_passing(user_id: str, other_id: str, date: str, now: float) -> bool:
+    """user_id と other_id のすれちがいを date の日付で記録する（両方向の2行）。
+
+    その日すでに記録があれば何もしない（1日1回）。
+    新しく記録したら True、すでにあったら False を返す。
+    """
+    with connect() as conn:
+        cur = conn.executemany(
+            # INSERT OR IGNORE：UNIQUE に引っかかる（その日もう記録がある）なら無視する
+            "INSERT OR IGNORE INTO passings (user_id, other_id, date, created_at)"
+            " VALUES (?, ?, ?, ?)",
+            [(user_id, other_id, date, now), (other_id, user_id, date, now)],
+        )
+    conn.close()
+    return cur.rowcount > 0
+
+
+def pop_new_passings(user_id: str) -> list[str]:
+    """まだ自分のスマホに知らせていないすれちがい相手の user_id 一覧を返し、
+    「知らせた」に変える。
+
+    相手側が位置を送ったタイミングで記録された分も、次に自分が位置を送ったときに
+    ここで受け取れる（両方のスマホであいさつ演出が出る）。
+    """
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT other_id FROM passings WHERE user_id = ? AND notified = 0"
+            " ORDER BY created_at",
+            (user_id,),
+        ).fetchall()
+        conn.execute(
+            "UPDATE passings SET notified = 1 WHERE user_id = ? AND notified = 0",
+            (user_id,),
+        )
+    conn.close()
+    # 同じ相手が複数日ぶん溜まっていても1回だけ返す
+    return list(dict.fromkeys(r["other_id"] for r in rows))
+
+
+def list_passings(user_id: str) -> list[dict]:
+    """自分がすれちがった相手の一覧（すれちがい回数画面用）。新しい順。
+
+    返す形：[{"user_id", "name", "count", "last_date"}, ...]
+      count     … その相手とすれちがった回数（日数）
+      last_date … 最後にすれちがった日（"2026-12-09"）
+    """
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT p.other_id AS user_id, u.name AS name,"
+            "       COUNT(*) AS count, MAX(p.date) AS last_date"
+            " FROM passings p JOIN users u ON u.user_id = p.other_id"
+            " WHERE p.user_id = ?"
+            " GROUP BY p.other_id"
+            " ORDER BY MAX(p.created_at) DESC",
+            (user_id,),
+        ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def delete_passings_on(date: str, user_id: str | None = None) -> int:
+    """date の日のすれちがい記録を消す（デバッグ用：1日1回の制限を解除する）。
+
+    user_id を渡すとその人が関わる記録だけ、None なら全員分を消す。
+    消した行数を返す。
+    """
+    with connect() as conn:
+        if user_id is None:
+            cur = conn.execute("DELETE FROM passings WHERE date = ?", (date,))
+        else:
+            cur = conn.execute(
+                "DELETE FROM passings WHERE date = ? AND (user_id = ? OR other_id = ?)",
+                (date, user_id, user_id),
+            )
+    conn.close()
+    return cur.rowcount
+
+
+def list_other_user_ids(user_id: str) -> list[str]:
+    """自分以外の全ユーザーの user_id（デバッグ用：すれちがう相手を選ぶ）。"""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT user_id FROM users WHERE user_id != ?", (user_id,)
+        ).fetchall()
+    conn.close()
+    return [r["user_id"] for r in rows]
