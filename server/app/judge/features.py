@@ -61,6 +61,21 @@ def _frame_pitch(frame: np.ndarray, sr: int) -> tuple[float, float]:
     return sr / (tau + offset), best
 
 
+def _fix_octave_jumps(pitches: np.ndarray) -> np.ndarray:
+    """1オクターブ上下に取り違えた値を直す。
+
+    前後 OCTAVE_FIX_FRAMES コマの中央値と比べて、オクターブ単位で一番近い高さに寄せる。
+    ゆっくりした本当の上がり下がりは中央値もついていくので残り、急に跳ねた所だけ直る。
+    """
+    if len(pitches) < 3:
+        return pitches
+    half = C.OCTAVE_FIX_FRAMES // 2
+    log = np.log2(pitches)
+    padded = np.pad(log, half, mode="edge")
+    local = np.array([np.median(padded[i : i + 2 * half + 1]) for i in range(len(log))])
+    return 2.0 ** (log - np.round(log - local))
+
+
 def extract(audio_path: str, gender: str) -> dict:
     """音声ファイルから判定用の数値を取り出す。
 
@@ -109,8 +124,9 @@ def extract(audio_path: str, gender: str) -> dict:
             pitches.append(hz)
     result["voiced_ratio"] = len(pitches) / len(act)
     if pitches:
+        pitches = _fix_octave_jumps(np.array(pitches))
         base = C.GENDER_BASE_HZ.get(gender, C.GENDER_BASE_HZ["other"])
-        st = 12.0 * np.log2(np.array(pitches) / base)
+        st = 12.0 * np.log2(pitches / base)
         result["pitch_hz"] = float(np.median(pitches))
         result["pitch_st"] = float(np.median(st))
         result["pitch_range_st"] = float(np.percentile(st, 90) - np.percentile(st, 10))
