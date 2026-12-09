@@ -1,0 +1,7 @@
+# 公開リポジトリなので、サーバーの URL と自分のユーザーIDは上げない（各自の PC で作る）
+#   ServerUrl.txt   … 例：https://xxxx.ngrok-free.dev
+#   DebugUserId.txt … POST /users で作った自分の user_id
+ServerUrl.txt
+ServerUrl.txt.meta
+DebugUserId.txt
+DebugUserId.txt.meta

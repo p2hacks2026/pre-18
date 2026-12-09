@@ -106,6 +106,7 @@
 - `UserSession.UserId`（イハ）：自分のユーザーID。どこからでも参照できる。
 - `ApiClient`（イハ）：サーバー通信の共通部分。各自はこれを通して通信する。
 - `ShoutPlayer.Play(string userId, Action onComplete)`（らいと）：そのユーザーのキャラが叫び＋モーションを再生する。広場・あいさつ・ダンジョンはこれを呼ぶだけ。
+- `Passing.PassingSender.OnPassed`（けんじ）：`static event Action<string[]>`。新しくすれちがった相手の user_id が届くと呼ばれる。あいさつ演出（らいと）はこれを購読する。`PassingSender` はアプリ起動時に自動で動くので、シーンに置かなくてよい。
 - キャラモデル（るか）：FBX、Humanoid 骨格、Tポーズ、1単位=1m。
 
 ## Git ルール
