@@ -88,6 +88,7 @@
 
 ### サーバー内部の関数
 - まっちゃん → らいとが呼ぶ：`judge.evaluate(audio_path: str, text: str, gender: str) -> {"color": "#RRGGBB", "level": int}`
+  - `level` は **1〜100**。`color` は 声の高さ→色相、声質（澄み具合）→鮮やかさ、声量→明るさ で決まる。
   - `POST /media` の受信後にらいとが呼び、結果をけんじの DB 関数でユーザーに保存する。
 - けんじ → らいとが呼ぶ（`app/core/`）：
   - `db.save_judge_result(user_id: str, color: str, level: int) -> bool`（ユーザーがいなければ `False`）

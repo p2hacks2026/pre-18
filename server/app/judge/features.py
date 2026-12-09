@@ -88,6 +88,7 @@ def extract(audio_path: str, gender: str) -> dict:
       pitch_st         普段の声（性別ごとの基準）から何半音高いか
       pitch_range_st   抑揚の大きさ（声の高さの 10%〜90% の幅、半音）
       voiced_ratio     叫んでいる時間のうち、はっきり声が出ていた割合
+      clarity          声の澄み具合（0〜1。HNR の代わり。ささやき・ハスキーほど小さい）
       centroid_hz      声の明るさ（スペクトル重心）
       flatness         声の荒さ・かすれ（スペクトル平坦度。雑音っぽいほど大きい）
     """
@@ -108,6 +109,7 @@ def extract(audio_path: str, gender: str) -> dict:
         "pitch_st": None,
         "pitch_range_st": None,
         "voiced_ratio": 0.0,
+        "clarity": 0.0,
         "centroid_hz": None,
         "flatness": None,
     }
@@ -118,11 +120,15 @@ def extract(audio_path: str, gender: str) -> dict:
 
     # 声の高さ
     pitches = []
+    periodicities = []
     for f in act:
         hz, periodicity = _frame_pitch(f, sr)
+        periodicities.append(max(periodicity, 0.0))
         if periodicity >= C.VOICED_THRESHOLD and np.isfinite(hz):
             pitches.append(hz)
     result["voiced_ratio"] = len(pitches) / len(act)
+    # 声の澄み具合：声が周期的（倍音が整っている）ほど 1 に近く、息漏れ・ささやき・ノイズほど 0 に近い
+    result["clarity"] = float(np.mean(periodicities))
     if pitches:
         pitches = _fix_octave_jumps(np.array(pitches))
         base = C.GENDER_BASE_HZ.get(gender, C.GENDER_BASE_HZ["other"])

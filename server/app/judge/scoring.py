@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import colorsys
 
+import numpy as np
+
 from . import criteria as C
 
 
@@ -28,6 +30,8 @@ def scores(feat: dict, text: dict, emo: dict | None) -> dict:
         "pitch_range": _norm(feat["pitch_range_st"], "pitch_range_st"),
         "brightness": _norm(feat["centroid_hz"], "centroid_hz", default=0.5),
         "roughness": _norm(feat["flatness"], "flatness"),
+        "clarity": _norm(feat["clarity"], "clarity"),
+        "pitch_st": feat["pitch_st"],  # 色相はこの値（半音）から直接決める
         "text": _norm(text["text_score"], "text_score"),
         "arousal": emo["arousal"] if emo else None,
         "valence": emo["valence"] if emo else None,
@@ -39,22 +43,23 @@ def level(s: dict) -> tuple[int, float]:
     weights = {k: w for k, w in C.LEVEL_WEIGHTS.items() if s.get(k) is not None}
     total_w = sum(weights.values())
     total = sum(w * s[k] for k, w in weights.items()) / total_w if total_w else 0.0
-    steps = C.LEVEL_MAX - C.LEVEL_MIN + 1
-    lv = C.LEVEL_MIN + min(int(total * steps), steps - 1)
+    lv = C.LEVEL_MIN + round(total * (C.LEVEL_MAX - C.LEVEL_MIN))
     return lv, total
 
 
-def color(s: dict) -> str:
-    """#RRGGBB。"""
-    # 声のトーン（低い・暗い 0 〜 高い・明るい 1）
-    tone = (s["pitch_height"] + s["brightness"]) / 2
-    hue = C.HUE_DARK + (C.HUE_BRIGHT - C.HUE_DARK) * tone
-    if s["valence"] is not None:
-        hue += (s["valence"] - 0.5) * 2 * C.HUE_VALENCE_SHIFT
-    hue %= 360.0
+def _hue(pitch_st: float | None) -> float:
+    """声の高さ（普段の声から何半音高いか）→ 色相（0〜360度）。"""
+    if pitch_st is None:
+        return C.HUE_NO_PITCH
+    xs = [p[0] for p in C.HUE_BY_PITCH_ST]
+    ys = [p[1] for p in C.HUE_BY_PITCH_ST]
+    return float(np.interp(pitch_st, xs, ys)) % 360.0
 
-    vivid = s["arousal"] if s["arousal"] is not None else max(s["roughness"], s["loudness"])
-    sat = C.SATURATION_RANGE[0] + (C.SATURATION_RANGE[1] - C.SATURATION_RANGE[0]) * vivid
+
+def color(s: dict) -> str:
+    """#RRGGBB。高さ → 色相、声質（澄み具合）→ 彩度、声量 → 明度。"""
+    hue = _hue(s["pitch_st"])
+    sat = C.SATURATION_RANGE[0] + (C.SATURATION_RANGE[1] - C.SATURATION_RANGE[0]) * s["clarity"]
     val = C.VALUE_RANGE[0] + (C.VALUE_RANGE[1] - C.VALUE_RANGE[0]) * s["loudness"]
 
     r, g, b = colorsys.hsv_to_rgb(hue / 360.0, sat, val)
