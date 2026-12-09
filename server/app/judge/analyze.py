@@ -33,6 +33,7 @@ COLUMNS = [
     ("pitch_st", "基準+半音"),
     ("pitch_range_st", "抑揚半音"),
     ("voiced_ratio", "有声率"),
+    ("clarity", "澄み具合"),
     ("centroid_hz", "明るさHz"),
     ("flatness", "荒さ"),
     ("text_score", "テキスト点"),

@@ -7,7 +7,7 @@
 判定の流れ：
   1. features.extract      音声の数値（音量・長さ・声の高さと抑揚・明るさ・荒さ）
   2. features.text_features 本人が入力したテキスト（「！」の数など）
-  3. emotion.predict        感情モデル（興奮度・ポジティブさ）。使えなければ省略
+  3. emotion.predict        感情モデル（興奮度。レベルに使う）。使えなければ省略
   4. scoring                1〜3 を組み合わせて色とレベルにする（基準は criteria.py）
 """
 
