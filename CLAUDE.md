@@ -72,8 +72,13 @@
 | `GET /users/{user_id}` | イハ | – | `name`, `avatar`, `color`, `level` |
 | `POST /media/{user_id}` | らいと | `video`(mp4), `audio`(wav), `text`(叫んだ言葉) | `status` |
 | `GET /media/{user_id}` | らいと | – | `video_url`, `audio_url`, `motion_url`, `duration` |
-| `POST /location` | イハ | `user_id`, `lat`, `lng`, `timestamp` | 新しくすれちがった `user_id` の一覧 |
-| `GET /passings/{user_id}` | イハ | – | `[{user_id, name, count, last_date}]` |
+| `POST /location` | イハ | `user_id`, `lat`, `lng`, `timestamp`(Unix 秒) | `{user_ids: [...]}` 新しくすれちがった相手（無ければ `[]`） |
+| `GET /passings/{user_id}` | イハ | – | `{passings: [{user_id, name, count, last_date}]}` |
+| `POST /debug/pass` | イハ | `user_id`, `other_id`(省略でランダム) | `{other_id, created}` |
+| `POST /debug/reset-today` | イハ | `user_id`(省略で全員) | `{deleted}` |
+
+- 一覧は Unity の `JsonUtility` で読めるように `{キー: [...]}` で包んで返す。
+- `POST /location` はアプリを開いている間、数十秒ごとに送る（2分送らないと照合対象から外れる）。
 
 ### アニメ用データ（`motion_url` が返す JSON）
 - サーバー（らいと）は姿勢推定の結果を**関節座標のまま**返す。ボーン回転への変換は Unity 側の `ShoutPlayer`（らいと）で行う。
