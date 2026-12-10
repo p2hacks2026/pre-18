@@ -8,6 +8,7 @@
     data/judge_samples/
       male_oogoe.wav      ← 録音（ファイル名が male_ / female_ / other_ で始まると性別として使う）
       male_oogoe.txt      ← 叫んだ言葉（無くてもよい）
+      male_oogoe.json     ← 動き（motion.json。無くてもよい）
 結果は画面に表と、同じフォルダの results.csv に出す。
 data/ は Git に上げないので、音声はチームの共有ドライブなどで回す。
 """
@@ -39,6 +40,9 @@ COLUMNS = [
     ("centroid_hz", "明るさHz"),
     ("flatness", "荒さ"),
     ("text_score", "テキスト点"),
+    ("motion_speed", "動き速さ"),
+    ("motion_reach", "腕の広がり"),
+    ("motion_stance", "足の開き"),
     ("arousal", "興奮度"),
     ("valence", "ポジ度"),
 ]
@@ -48,12 +52,14 @@ def _row(path: Path, gender_opt: str | None) -> dict:
     gender = gender_opt or next((g for g in judge.GENDERS if path.stem.startswith(g + "_")), "other")
     txt_path = path.with_suffix(".txt")
     text = txt_path.read_text(encoding="utf-8").strip() if txt_path.exists() else ""
-    r = judge.analyze(str(path), text, gender)
+    motion_path = path.with_suffix(".json")
+    r = judge.analyze(str(path), text, gender, str(motion_path) if motion_path.exists() else None)
     row = {"file": path.name, "gender": gender, "level": r["level"],
            "spirit": r["spirit"], "effect": r["effect"], "move_name": r["move_name"],
            "total_score": r["total_score"]}
     row.update(r["features"])
     row.update(r["text"])
+    row.update(r["motion"] or {})
     row.update(r["emotion"] or {})
     return row
 
