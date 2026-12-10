@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.core import config, db
-from app.routers import media, passing, users
+from app.routers import battles, media, passing, users
 
 
 @asynccontextmanager
@@ -30,6 +30,7 @@ app = FastAPI(title="P2 Shout Server", lifespan=lifespan)
 # 上の import に足して、ここに app.include_router(xxx.router) を1行足す。
 app.include_router(users.router)
 app.include_router(passing.router)
+app.include_router(battles.router)  # 対戦結果
 app.include_router(media.router)    # らいと：動画・音声　
 
 # 保存したファイル（動画・音声・モーション）を /files/... の URL で配信する

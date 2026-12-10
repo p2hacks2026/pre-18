@@ -1,4 +1,4 @@
-"""データベース（担当：イハ）
+"""データベース（担当：けんじ）
 
 SQLite（Python に最初から入っている、ファイル1つで動く DB）を使う。
 DB の読み書きはすべてこのファイルの関数を通す。他の人は SQL を直接書かない。
@@ -10,6 +10,7 @@ DB の読み書きはすべてこのファイルの関数を通す。他の人�
   4. 位置     … save_location() / get_recent_locations()
   5. すれちがい … add_passing() / pop_new_passings() / list_passings()
                  / delete_passings_on() / list_other_user_ids()
+  6. バトル   … add_battle() / save_battle_story() / get_latest_battle()
 """
 
 import json
@@ -57,8 +58,12 @@ def init_db() -> None:
                 name       TEXT NOT NULL,
                 gender     TEXT NOT NULL,      -- male / female / other
                 avatar     TEXT NOT NULL,      -- 見た目の設定（JSON を文字列で保存）
-                color      TEXT,               -- 判定結果 "#RRGGBB"（判定前は NULL）
-                level      INTEGER,            -- 判定結果（判定前は NULL）
+                color      TEXT,               -- 本人が登録時に選んだ色 "#RRGGBB"
+                -- ここから下は叫びの判定結果（叫びを登録する前は NULL）
+                level      INTEGER,            -- 1〜100
+                move_name  TEXT,               -- 技名
+                spirit     INTEGER,            -- 気合度 0〜20
+                effect     TEXT,               -- bullet / beam / wave
                 created_at TEXT NOT NULL       -- 登録日時（UTC、ISO 形式）
             );
 
@@ -80,6 +85,21 @@ def init_db() -> None:
                 notified   INTEGER NOT NULL DEFAULT 0,  -- 自分のスマホに知らせたら 1
                 created_at REAL NOT NULL,      -- 記録した時刻（Unix 秒）
                 UNIQUE (user_id, other_id, date)
+            );
+
+            -- 対戦の記録。1回の対戦が1行。
+            -- a_data / b_data には対戦した時点のデータを丸ごと写す（後で撮り直しても結果が変わらない）。
+            CREATE TABLE IF NOT EXISTS battles (
+                battle_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+                a_id       TEXT NOT NULL,
+                b_id       TEXT NOT NULL,
+                date       TEXT NOT NULL,      -- 対戦した日（"2026-12-10"、日本時間）
+                winner_id  TEXT NOT NULL,
+                a_data     TEXT NOT NULL,      -- JSON：move_name, effect, level, rank, spirit, luck, total など
+                b_data     TEXT NOT NULL,
+                story      TEXT NOT NULL DEFAULT '',          -- 戦いのキロク（AI が後から書く）
+                status     TEXT NOT NULL DEFAULT 'pending',   -- pending（作成中）/ ready（完成）
+                created_at REAL NOT NULL       -- 記録した時刻（Unix 秒）
             );
 
             -- 【変更ポイント】新しいテーブルはここに足す
@@ -113,7 +133,8 @@ def create_user(name: str, gender: str, avatar: dict) -> str:
 def get_user(user_id: str) -> dict | None:
     """ユーザー1人分を辞書で返す。いなければ None。
 
-    返す形：{"user_id", "name", "gender", "avatar"(dict), "color", "level", "created_at"}
+    返す形：{"user_id", "name", "gender", "avatar"(dict), "color",
+             "level", "move_name", "spirit", "effect", "created_at"}
     """
     with connect() as conn:
         row = conn.execute(
@@ -127,19 +148,22 @@ def get_user(user_id: str) -> dict | None:
     return user
 
 
-def save_judge_result(user_id: str, color: str, level: int) -> bool:
-    """声の判定結果（色とレベル）をユーザーに保存する。
+def save_judge_result(
+    user_id: str, level: int, move_name: str, spirit: int, effect: str
+) -> bool:
+    """叫びの判定結果（レベル・技名・気合度・エフェクト）をユーザーに保存する。
 
     らいとの POST /media が judge.evaluate() の結果を渡して呼ぶ：
-        result = judge.evaluate(audio_path, text, gender)
-        db.save_judge_result(user_id, result["color"], result["level"])
+        r = judge.evaluate(audio_path, text, gender, motion_path)
+        db.save_judge_result(user_id, r["level"], r["move_name"], r["spirit"], r["effect"])
 
     ユーザーがいれば True、いなければ False を返す。撮り直したら上書きされる。
     """
     with connect() as conn:
         cur = conn.execute(
-            "UPDATE users SET color = ?, level = ? WHERE user_id = ?",
-            (color, level, user_id),
+            "UPDATE users SET level = ?, move_name = ?, spirit = ?, effect = ?"
+            " WHERE user_id = ?",
+            (level, move_name, spirit, effect, user_id),
         )
     conn.close()
     return cur.rowcount == 1
@@ -268,3 +292,60 @@ def list_other_user_ids(user_id: str) -> list[str]:
         ).fetchall()
     conn.close()
     return [r["user_id"] for r in rows]
+
+
+# ---------------------------------------------------------------------------
+# 6. バトル
+# ---------------------------------------------------------------------------
+def add_battle(
+    a_id: str, b_id: str, date: str, winner_id: str, a_data: dict, b_data: dict, now: float
+) -> int:
+    """対戦結果を保存して battle_id を返す。story は空、status は pending で始まる。"""
+    with connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO battles (a_id, b_id, date, winner_id, a_data, b_data, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                a_id,
+                b_id,
+                date,
+                winner_id,
+                json.dumps(a_data, ensure_ascii=False),
+                json.dumps(b_data, ensure_ascii=False),
+                now,
+            ),
+        )
+    conn.close()
+    return cur.lastrowid
+
+
+def save_battle_story(battle_id: int, story: str) -> None:
+    """戦いのキロクを書き込み、status を ready にする。"""
+    with connect() as conn:
+        conn.execute(
+            "UPDATE battles SET story = ?, status = 'ready' WHERE battle_id = ?",
+            (story, battle_id),
+        )
+    conn.close()
+
+
+def get_latest_battle(user_id: str, other_id: str) -> dict | None:
+    """2人の最新の対戦を返す（どちらが a でもよい）。無ければ None。
+
+    返す形：{"battle_id", "a_id", "b_id", "date", "winner_id",
+             "a_data"(dict), "b_data"(dict), "story", "status", "created_at"}
+    """
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM battles"
+            " WHERE (a_id = ? AND b_id = ?) OR (a_id = ? AND b_id = ?)"
+            " ORDER BY battle_id DESC LIMIT 1",
+            (user_id, other_id, other_id, user_id),
+        ).fetchone()
+    conn.close()
+    if row is None:
+        return None
+    battle = dict(row)
+    battle["a_data"] = json.loads(battle["a_data"])
+    battle["b_data"] = json.loads(battle["b_data"])
+    return battle

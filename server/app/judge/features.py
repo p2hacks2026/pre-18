@@ -43,21 +43,23 @@ def _frame_pitch(frame: np.ndarray, sr: int) -> tuple[float, float]:
     tail = energy[-1] - np.concatenate(([0.0], energy[:-1]))  # x[tau:n] のエネルギー
     norm = ac / np.sqrt(np.maximum(head * tail, 1e-20))
 
-    lo = int(sr / C.PITCH_MAX_HZ)
-    hi = min(int(sr / C.PITCH_MIN_HZ), n - 1)
+    lo = max(int(sr / C.PITCH_MAX_HZ), 1)
+    hi = min(int(sr / C.PITCH_MIN_HZ), n - 1)  # 下で norm[hi] まで見る
     if hi <= lo:
         return float("nan"), 0.0
-    seg = norm[lo:hi]
-    best = float(seg.max())
+    # 山の頂点（両隣より大きい所）だけを候補にする。
+    # 風のような低い雑音は山が無くなだらかに下がるだけなので、ここで声から外れる。
+    mid = norm[lo:hi]
+    peaks = lo + np.flatnonzero((mid >= norm[lo - 1 : hi - 1]) & (mid > norm[lo + 1 : hi + 1]))
+    if len(peaks) == 0:
+        return float("nan"), 0.0
+    best = float(norm[peaks].max())
     # 1オクターブ低く間違えないよう、最大値の9割を超える最初の山を選ぶ
-    tau = lo + int(np.argmax(seg >= 0.9 * best))
+    tau = int(peaks[np.argmax(norm[peaks] >= 0.9 * best)])
     # 山の頂点を左右の値から補間して細かく求める
-    if lo < tau < hi - 1:
-        a, b, c = norm[tau - 1], norm[tau], norm[tau + 1]
-        denom = a - 2 * b + c
-        offset = 0.5 * (a - c) / denom if denom != 0 else 0.0
-    else:
-        offset = 0.0
+    a, b, c = norm[tau - 1], norm[tau], norm[tau + 1]
+    denom = a - 2 * b + c
+    offset = 0.5 * (a - c) / denom if denom != 0 else 0.0
     return sr / (tau + offset), best
 
 
@@ -88,6 +90,7 @@ def extract(audio_path: str, gender: str) -> dict:
       pitch_st         普段の声（性別ごとの基準）から何半音高いか
       pitch_range_st   抑揚の大きさ（声の高さの 10%〜90% の幅、半音）
       voiced_ratio     叫んでいる時間のうち、はっきり声が出ていた割合
+      clarity          声の澄み具合（0〜1。HNR の代わり。ささやき・ハスキーほど小さい）
       centroid_hz      声の明るさ（スペクトル重心）
       flatness         声の荒さ・かすれ（スペクトル平坦度。雑音っぽいほど大きい）
     """
@@ -108,6 +111,7 @@ def extract(audio_path: str, gender: str) -> dict:
         "pitch_st": None,
         "pitch_range_st": None,
         "voiced_ratio": 0.0,
+        "clarity": 0.0,
         "centroid_hz": None,
         "flatness": None,
     }
@@ -118,11 +122,15 @@ def extract(audio_path: str, gender: str) -> dict:
 
     # 声の高さ
     pitches = []
+    periodicities = []
     for f in act:
         hz, periodicity = _frame_pitch(f, sr)
+        periodicities.append(max(periodicity, 0.0))
         if periodicity >= C.VOICED_THRESHOLD and np.isfinite(hz):
             pitches.append(hz)
     result["voiced_ratio"] = len(pitches) / len(act)
+    # 声の澄み具合：声が周期的（倍音が整っている）ほど 1 に近く、息漏れ・ささやき・ノイズほど 0 に近い
+    result["clarity"] = float(np.mean(periodicities))
     if pitches:
         pitches = _fix_octave_jumps(np.array(pitches))
         base = C.GENDER_BASE_HZ.get(gender, C.GENDER_BASE_HZ["other"])
