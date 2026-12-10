@@ -34,14 +34,14 @@ async def upload(user_id: str, video: UploadFile = File(...), audio: UploadFile 
                                 str(storage.file_path(user_id, "motion.json")))
     except Exception:
         logging.getLogger(__name__).exception("pose estimation failed")
+    motion = storage.file_path(user_id, "motion.json")  # 姿勢推定に失敗した時は無い → 声だけで判定
     try:
-        r = await run_in_threadpool(judge.evaluate, str(storage.file_path(user_id, "audio.wav")), text, user["gender"])
+        r = await run_in_threadpool(judge.evaluate, str(storage.file_path(user_id, "audio.wav")), text, user["gender"],
+                                    str(motion) if motion.exists() else None)
     except Exception:  # 音声が読めない等。ファイルは保存済みのまま
         logging.getLogger(__name__).exception("judge failed")
         raise HTTPException(422, "could not judge audio")
-    # shortcut: judge が技名・気合度・エフェクトを返すまでは仮の値。対応したら motion_path も渡す
-    db.save_judge_result(user_id, r["level"], r.get("move_name", "なぞの叫び"),
-                         r.get("spirit", 0), r.get("effect", "bullet"))
+    db.save_judge_result(user_id, r["level"], r["move_name"], r["spirit"], r["effect"])
     return {"status": "ok"}
 
 
