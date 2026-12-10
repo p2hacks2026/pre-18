@@ -177,7 +177,7 @@ public class BattleDirector : MonoBehaviour
         winner.transform.rotation = Quaternion.Euler(0, 180, 0); // 正面を向く
         Step = 4;
         Title = $"{(won ? battle.me : battle.opponent).name} の勝ち！";
-        Focus(won ? -Spread : Spread);
+        FocusWinner(won ? -Spread : Spread);
         Finished = true;
     }
 
@@ -317,6 +317,8 @@ public class BattleDirector : MonoBehaviour
     }
 
     void Wide() { cameraPosition = new Vector3(0, 1.5f, -5f); cameraTarget = new Vector3(0, 1.1f, 0); }
+    // 勝者は、下の「戦いのキロク」に脚が隠れないように、引いて画面の上寄りに映す
+    void FocusWinner(float x) { cameraPosition = new Vector3(x * 0.5f, 1.1f, -4.1f); cameraTarget = new Vector3(x, 0.68f, 0); }
     void Focus(float x) { cameraPosition = new Vector3(x * 0.5f, 1.4f, -3.2f); cameraTarget = new Vector3(x, 1.15f, 0); }
 
     void Snap()

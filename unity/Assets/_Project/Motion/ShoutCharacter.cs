@@ -54,6 +54,22 @@ public class ShoutCharacter : MonoBehaviour
         footHeight = LowerFoot();
         maxDrop = (Height(animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg)) - footHeight) * 0.7f;
         ready = true;
+        Stand();
+    }
+
+    // 動きが無い時の立ち姿：Tポーズから腕を下ろす
+    void Stand()
+    {
+        hips.t.localPosition = hipsPosition;
+        hips.t.localRotation = hips.local;
+        spine.t.localRotation = spine.local;
+        foreach (var r in limbs) r.t.localRotation = r.local;
+        foreach (var i in new[] { 0, 2 }) // 左右の上腕（ひじから先はついてくる）
+        {
+            var r = limbs[i];
+            var down = new Vector3(Mathf.Sign(r.direction.x) * 0.35f, -1f, 0f);
+            r.t.rotation = transform.rotation * Quaternion.FromToRotation(r.direction, down) * r.rotation;
+        }
     }
 
     Rest Capture(Animator animator, HumanBodyBones bone, HumanBodyBones? child)
@@ -80,11 +96,8 @@ public class ShoutCharacter : MonoBehaviour
         float at = (Time.time - startTime) * motion.fps;
         if (at < motion.frames.Length) { Apply(motion.At(at)); return; }
 
-        motion = null; // 終わったら元の姿勢に戻す
-        hips.t.localPosition = hipsPosition;
-        hips.t.localRotation = hips.local;
-        spine.t.localRotation = spine.local;
-        foreach (var r in limbs) r.t.localRotation = r.local;
+        motion = null; // 終わったら立ち姿に戻す
+        Stand();
     }
 
     // p：33点（Unity の向きに直したもの）。骨の向きを合わせてから、低い方の足が地面に着くように腰を上下する
