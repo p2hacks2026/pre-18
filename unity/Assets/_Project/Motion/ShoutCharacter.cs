@@ -82,6 +82,7 @@ public class ShoutCharacter : MonoBehaviour
     public void Apply(Vector3[] p)
     {
         var up = (p[11] + p[12]) - (p[23] + p[24]);
+        up.z *= 0.5f; // 姿勢推定は直立でも前かがみになりがちなので、前後の傾きだけ弱める
         // Hips は向き直りだけ（傾きは Spine で曲げる）。モデルによって Hips の骨が足元にあり、傾けると全身が倒れるため
         var lateral = p[24] - p[23];
         lateral.y = 0f;
