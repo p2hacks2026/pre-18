@@ -28,6 +28,9 @@ public class ShoutCharacter : MonoBehaviour
     class Rest { public Transform t; public Quaternion rotation, local; public Vector3 direction; }
 
     Rest hips, spine;
+    Transform leftFoot, rightFoot;
+    Vector3 hipsPosition;      // Tポーズの時の腰の位置（localPosition）
+    float footHeight, maxDrop; // Tポーズの時の足の高さと、腰を下げる上限（キャラの中の長さ）
     readonly Rest[] limbs = new Rest[Limbs.Length];
     MotionData motion;
     float startTime;
@@ -45,6 +48,11 @@ public class ShoutCharacter : MonoBehaviour
         hips = Capture(animator, HumanBodyBones.Hips, null);
         spine = Capture(animator, HumanBodyBones.Spine, null);
         for (int i = 0; i < Limbs.Length; i++) limbs[i] = Capture(animator, Limbs[i].bone, Limbs[i].child);
+        leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+        rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+        hipsPosition = hips.t.localPosition;
+        footHeight = LowerFoot();
+        maxDrop = (Height(animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg)) - footHeight) * 0.7f;
         ready = true;
     }
 
@@ -73,14 +81,16 @@ public class ShoutCharacter : MonoBehaviour
         if (at < motion.frames.Length) { Apply(motion.At(at)); return; }
 
         motion = null; // 終わったら元の姿勢に戻す
+        hips.t.localPosition = hipsPosition;
         hips.t.localRotation = hips.local;
         spine.t.localRotation = spine.local;
         foreach (var r in limbs) r.t.localRotation = r.local;
     }
 
-    // p：33点（Unity の向きに直したもの）。腰の位置は動かさず、骨の向きだけを合わせる
+    // p：33点（Unity の向きに直したもの）。骨の向きを合わせてから、低い方の足が地面に着くように腰を上下する
     public void Apply(Vector3[] p)
     {
+        hips.t.localPosition = hipsPosition;
         var up = (p[11] + p[12]) - (p[23] + p[24]);
         up.z *= 0.5f; // 姿勢推定は直立でも前かがみになりがちなので、前後の傾きだけ弱める
         // Hips は向き直りだけ（傾きは Spine で曲げる）。モデルによって Hips の骨が足元にあり、傾けると全身が倒れるため
@@ -95,7 +105,13 @@ public class ShoutCharacter : MonoBehaviour
             // shortcut: 骨のひねりは決めていない。手首などが不自然なら足す
             limbs[i].t.rotation = transform.rotation * Quaternion.FromToRotation(limbs[i].direction, target) * limbs[i].rotation;
         }
+        // shortcut: ジャンプもしゃがみに見える。直すには、サーバーが腰の高さを motion.json に足す必要がある
+        float drop = Mathf.Max(footHeight - LowerFoot(), -maxDrop); // 上限は、足の推定が崩れた時に埋まらないように
+        hips.t.position += transform.TransformVector(Vector3.up * drop);
     }
+
+    float Height(Transform t) => transform.InverseTransformPoint(t.position).y;
+    float LowerFoot() => Mathf.Min(Height(leftFoot), Height(rightFoot));
 
     // 胴体：左→右の向きと上向きから、体の向きを決める
     void Turn(Rest r, Vector3 right, Vector3 up)
