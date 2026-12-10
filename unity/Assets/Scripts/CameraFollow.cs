@@ -21,6 +21,7 @@ public class CameraFollow : MonoBehaviour
     [SerializeField] float maxPitch = 70f;
     [SerializeField] float mouseSensitivity = 0.2f;
     [SerializeField] float stickSensitivity = 120f;
+    [SerializeField] float touchDegreesPerScreen = 180f;  // 2本目の指で画面の幅ぶんなぞると何度回るか
 
     [Header("追従")]
     [SerializeField] float followSmooth = 10f;
@@ -28,10 +29,15 @@ public class CameraFollow : MonoBehaviour
     [SerializeField] float collisionRadius = 0.2f;
 
     Vector3 focus;
+    PlayerController player;
 
     void Start()
     {
-        if (target) focus = target.position + targetOffset;
+        if (target)
+        {
+            focus = target.position + targetOffset;
+            player = target.GetComponent<PlayerController>();
+        }
     }
 
     void LateUpdate()
@@ -71,6 +77,8 @@ public class CameraFollow : MonoBehaviour
         }
         var g = Gamepad.current;
         if (g != null) rotate += g.rightStick.ReadValue() * stickSensitivity * Time.deltaTime;
+        // スマホ：2本目の指（指の割り当ては PlayerController が行う）
+        if (player) rotate += player.CameraDragPixels * (touchDegreesPerScreen / Mathf.Max(Screen.width, 1));
 #else
         if (Input.GetMouseButton(1))
             rotate = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 10f * mouseSensitivity;
