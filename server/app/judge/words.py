@@ -90,6 +90,7 @@ def effect(feat: dict) -> str:
 def spirit(s: dict) -> int:
     """気合度 0〜SPIRIT_MAX。s は scoring.scores() の点数（0〜1）。"""
     total = sum(w * s[k] for k, w in C.SPIRIT_WEIGHTS.items()) / sum(C.SPIRIT_WEIGHTS.values())
+    total *= s["voice"]  # 雑音だけなら 0
     return round(total * C.SPIRIT_MAX)
 
 
