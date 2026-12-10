@@ -28,11 +28,38 @@ public class BattleView : MonoBehaviour
         }
 
         var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-        title.fontSize = director.Black > 0f ? 160 : 44;
-        GUI.Label(director.Black > 0f ? new Rect(0, 100, width, 200) : new Rect(0, 310, width, 70), director.Title, title);
+        bool dark = director.Black > 0f;
+        bool result = director.Step == 4;
+        title.fontSize = dark ? 160 : 44;
+        var titleRect = dark ? new Rect(0, 100, width, 200) : new Rect(0, result ? 10 : 310, width, 70);
+        GUI.Label(titleRect, director.Title, title);
         GUI.Label(new Rect(20, 15, 300, 40), director.Caption, new GUIStyle(GUI.skin.label) { fontSize = 26 });
 
+        if (director.Step > 0)
+        {
+            Score(new Rect(20, 65, 170, 195), director.Battle.me);
+            Score(new Rect(width - 190, 65, 170, 195), director.Battle.opponent);
+        }
+        if (result)
+        {
+            var story = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, wordWrap = true, fontSize = 18 };
+            GUI.Box(new Rect(20, 268, width - 40, 126), "戦いのキロク\n" + director.Battle.story, story);
+        }
+
+        if (!director.Finished) return;
         GUI.skin.button.fontSize = 20;
-        if (director.Finished && GUI.Button(new Rect(width - 170, 20, 150, 50), "もう一度")) director.Replay();
+        if (GUI.Button(new Rect(width - 170, 15, 150, 45), "もう一度")) director.Replay();
+        if (director.HasNext && GUI.Button(new Rect(20, 15, 150, 45), "次へ")) director.Next();
+        else if (!director.HasNext && director.CanClose && GUI.Button(new Rect(20, 15, 150, 45), "とじる")) director.Close();
+    }
+
+    // レベルとランクは、ここ（対戦結果）で初めて見せる
+    void Score(Rect area, BattleData.Fighter f)
+    {
+        int step = director.Step;
+        var text = $"{f.name}\nレベル {f.level}（{f.rank}）";
+        if (step >= 2) text += $"\n＋気合 {f.spirit}";
+        if (step >= 3) text += $"\n運 {f.luck:+0;-0;0}\n<size=34><b>{f.total}</b></size>";
+        GUI.Box(area, text, new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperCenter, fontSize = 22, richText = true });
     }
 }
