@@ -25,7 +25,6 @@ COLUMNS = [
     ("file", "ファイル"),
     ("gender", "性別"),
     ("level", "Lv"),
-    ("color", "色"),
     ("spirit", "気合度"),
     ("effect", "エフェクト"),
     ("move_name", "技名"),
@@ -50,7 +49,7 @@ def _row(path: Path, gender_opt: str | None) -> dict:
     txt_path = path.with_suffix(".txt")
     text = txt_path.read_text(encoding="utf-8").strip() if txt_path.exists() else ""
     r = judge.analyze(str(path), text, gender)
-    row = {"file": path.name, "gender": gender, "level": r["level"], "color": r["color"],
+    row = {"file": path.name, "gender": gender, "level": r["level"],
            "spirit": r["spirit"], "effect": r["effect"], "move_name": r["move_name"],
            "total_score": r["total_score"]}
     row.update(r["features"])

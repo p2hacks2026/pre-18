@@ -43,24 +43,23 @@ def _frame_pitch(frame: np.ndarray, sr: int) -> tuple[float, float]:
     tail = energy[-1] - np.concatenate(([0.0], energy[:-1]))  # x[tau:n] のエネルギー
     norm = ac / np.sqrt(np.maximum(head * tail, 1e-20))
 
-    lo = int(sr / C.PITCH_MAX_HZ)
-    hi = min(int(sr / C.PITCH_MIN_HZ), n - 1)
+    lo = max(int(sr / C.PITCH_MAX_HZ), 1)
+    hi = min(int(sr / C.PITCH_MIN_HZ), n - 1)  # 下で norm[hi] まで見る
     if hi <= lo:
         return float("nan"), 0.0
-    seg = norm[lo:hi]
-    best = float(seg.max())
+    # 山の頂点（両隣より大きい所）だけを候補にする。
+    # 風のような低い雑音は山が無くなだらかに下がるだけなので、ここで声から外れる。
+    mid = norm[lo:hi]
+    peaks = lo + np.flatnonzero((mid >= norm[lo - 1 : hi - 1]) & (mid > norm[lo + 1 : hi + 1]))
+    if len(peaks) == 0:
+        return float("nan"), 0.0
+    best = float(norm[peaks].max())
     # 1オクターブ低く間違えないよう、最大値の9割を超える最初の山を選ぶ
-    tau = lo + int(np.argmax(seg >= 0.9 * best))
-    # そこはまだ坂の途中のことがあるので、山の頂点まで登る（途中で補間すると高さがマイナスなどのおかしな値になる）
-    while tau < hi - 1 and norm[tau + 1] > norm[tau]:
-        tau += 1
+    tau = int(peaks[np.argmax(norm[peaks] >= 0.9 * best)])
     # 山の頂点を左右の値から補間して細かく求める
-    if lo < tau < hi - 1 and norm[tau] >= norm[tau - 1]:
-        a, b, c = norm[tau - 1], norm[tau], norm[tau + 1]
-        denom = a - 2 * b + c
-        offset = 0.5 * (a - c) / denom if denom != 0 else 0.0
-    else:
-        offset = 0.0
+    a, b, c = norm[tau - 1], norm[tau], norm[tau + 1]
+    denom = a - 2 * b + c
+    offset = 0.5 * (a - c) / denom if denom != 0 else 0.0
     return sr / (tau + offset), best
 
 
