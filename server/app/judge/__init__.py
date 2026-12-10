@@ -11,13 +11,12 @@
   1. features.extract      音声の数値（音量・長さ・声の高さと抑揚・明るさ・荒さ）
   2. features.text_features 本人が入力したテキスト（「！」の数など）
   3. motion.extract         動きの激しさ・大きさ（レベルに使う）。測れなければ省略
-  4. emotion.predict        感情モデル（興奮度。レベルに使う）。使えなければ省略
-  5. scoring                1〜4 を組み合わせてレベルにする（基準は criteria.py）
+  4. scoring                1〜3 を組み合わせてレベルにする（基準は criteria.py）
 """
 
 from __future__ import annotations
 
-from . import emotion, features, motion, scoring, words
+from . import features, motion, scoring, words
 
 GENDERS = ("male", "female", "other")
 
@@ -28,9 +27,8 @@ def analyze(audio_path: str, text: str, gender: str, motion_path: str | None = N
         gender = "other"
     feat = features.extract(audio_path, gender)
     txt = features.text_features(text)
-    emo = emotion.predict(audio_path)
     mot = motion.extract(motion_path)
-    s = scoring.scores(feat, txt, emo, mot)
+    s = scoring.scores(feat, txt, mot)
     lv, total = scoring.level(s)
     effect = words.effect(feat)
     trait = words.trait(feat, s)
@@ -45,7 +43,6 @@ def analyze(audio_path: str, text: str, gender: str, motion_path: str | None = N
         "features": feat,
         "text": txt,
         "motion": mot,
-        "emotion": emo,
     }
 
 

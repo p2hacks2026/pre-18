@@ -1,5 +1,0 @@
-# 感情モデル（任意）に必要なライブラリ。無くても判定は動く（音声の数値とテキストだけで判定する）。
-# インストール：pip install -r app/judge/requirements-emotion.txt
-# 注意：2026-12 時点で、Windows の「スマート アプリ コントロール」が有効な PC では torch が読み込めない。
-torch>=2.4
-transformers>=4.44
