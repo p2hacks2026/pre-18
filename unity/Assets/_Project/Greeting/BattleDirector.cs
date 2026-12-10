@@ -5,22 +5,24 @@ using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
 
 // 担当：らいと。バトルの進行とカメラ。文字の表示は BattleView。
-// 遭遇 → 自分の技 → 相手の技 → 点数 → 勝者と戦いのキロク。
+// 遭遇 → 自分の技 → 相手の技 → 激突（点数が出るたびに押し合う）→ 勝者と戦いのキロク。
 // データは、すれちがいの相手の対戦結果（GET /battles）。無ければ Inspector の dummy。
 public class BattleDirector : MonoBehaviour
 {
     public GameObject model;   // Humanoid のキャラ（mii_temp）
+    public Material effectMaterial;   // 技の色を塗る Unlit のマテリアル
     public BattleData dummy = new BattleData
     {
         story = "あいての声が大きすぎて、らいとの前髪が勝手に勝利のポーズを決めた。",
-        me = new BattleData.Fighter { name = "らいと", move_name = "紅蓮双掌波", rank = "B", level = 62, spirit = 18, luck = 4, total = 84 },
-        opponent = new BattleData.Fighter { name = "あいて", move_name = "なぞの叫び", rank = "A", level = 71, spirit = 6, luck = -3, total = 74 },
+        me = new BattleData.Fighter { name = "らいと", move_name = "紅蓮双掌波", effect = "beam", rank = "B", level = 62, spirit = 18, luck = 4, total = 84 },
+        opponent = new BattleData.Fighter { name = "あいて", move_name = "なぞの叫び", effect = "wave", rank = "A", level = 71, spirit = 6, luck = -3, total = 74 },
     };
 
     // BattleView が読む
     public string Title { get; private set; } = "";
     public string Caption { get; private set; } = "";
     public float Black { get; private set; }     // 暗転の濃さ 0〜1
+    public float Flash { get; private set; }     // 白い光の濃さ 0〜1
     public BattleData Battle { get; private set; }
     public int Step { get; private set; }        // 0 まだ / 1 レベル / 2 ＋気合 / 3 ＋運と合計 / 4 勝者とキロク
     public bool Finished { get; private set; }
@@ -30,12 +32,15 @@ public class BattleDirector : MonoBehaviour
     const string SceneName = "Greeting";
     const float Spread = 1.6f;      // 中央から左右への距離
     const float MinTurnSec = 2f;    // 声が取れなくても、この秒数は見せる
+    static readonly Color LeftColor = new Color(0.35f, 0.6f, 1f), RightColor = new Color(1f, 0.4f, 0.35f);
 
     static readonly Queue<string> pending = new Queue<string>(); // まだ見せていない相手の user_id
     static string returnScene;                                   // 演出の後に戻るシーン
 
     ShoutCharacter left, right;
-    Vector3 cameraPosition, cameraTarget;
+    Vector3 cameraPosition, cameraTarget, cameraBase;
+    float shake;                    // カメラの揺れの大きさ
+    readonly List<BattleEffect> effects = new List<BattleEffect>();
     string otherId;                 // 今見せている相手（すれちがいで届いた時だけ）
 
     // すれちがいは、どの画面にいても受け取る
@@ -93,6 +98,7 @@ public class BattleDirector : MonoBehaviour
         Finished = false;
         Step = 0;
         Battle = null;
+        ResetStage();
         Title = Caption = "";
 
         // 相手：すれちがいで届いた人。無ければ dummy に入れた user_id（確認用）
@@ -143,8 +149,9 @@ public class BattleDirector : MonoBehaviour
         Battle = battle;
         if (left == null)
         {
-            left = Spawn(-Spread, 135f, new Color(0.35f, 0.6f, 1f));
-            right = Spawn(Spread, 225f, new Color(1f, 0.4f, 0.35f));
+            left = Spawn(-Spread, 135f, LeftColor);
+            right = Spawn(Spread, 225f, RightColor);
+            cameraBase = Camera.main.transform.position;
         }
 
         // 遭遇：暗転して「！」
@@ -158,23 +165,117 @@ public class BattleDirector : MonoBehaviour
         Black = 0f;
         yield return new WaitForSeconds(0.8f);
 
-        yield return Turn(left, battle.me, -Spread);
-        yield return Turn(right, battle.opponent, Spread);
+        yield return Turn(left, battle.me, -Spread, LeftColor);
+        yield return Turn(right, battle.opponent, Spread, RightColor);
 
-        // 点数：レベル → ＋気合 → ＋運
-        Wide();
-        yield return new WaitForSeconds(0.5f);
-        for (Step = 1; Step < 4; Step++) yield return new WaitForSeconds(1.2f);
-
-        // 決着と戦いのキロク（Step は 4）
         bool won = string.IsNullOrEmpty(battle.winner_id) ? battle.me.total >= battle.opponent.total
                                                           : battle.winner_id == battle.me.user_id;
+        yield return Clash(battle, won);
+
+        // 決着と戦いのキロク（Step は 4）
+        var winner = won ? left : right;
+        winner.transform.rotation = Quaternion.Euler(0, 180, 0); // 正面を向く
+        Step = 4;
         Title = $"{(won ? battle.me : battle.opponent).name} の勝ち！";
         Focus(won ? -Spread : Spread);
         Finished = true;
     }
 
-    IEnumerator Turn(ShoutCharacter character, BattleData.Fighter fighter, float x)
+    // 激突：横から映す。点数が出るたびに、ぶつかる位置が押し合って動く
+    IEnumerator Clash(BattleData battle, bool won)
+    {
+        left.transform.rotation = Quaternion.Euler(0, 90, 0);    // 向かい合う
+        right.transform.rotation = Quaternion.Euler(0, 270, 0);
+        Wide();
+        yield return new WaitForSeconds(0.6f);
+
+        var a = new Vector3(-Spread + 0.4f, 1.05f, 0);
+        var b = new Vector3(Spread - 0.4f, 1.05f, 0);
+        var mine = NewEffect(battle.me.effect, LeftColor);
+        var theirs = NewEffect(battle.opponent.effect, RightColor);
+        var core = NewEffect("bullet", Color.yellow); // ぶつかっている所の光
+        float x = 0f;
+        void Draw(float tipA, float tipB, float coreSize)
+        {
+            mine.Fire(a, new Vector3(tipA, a.y, 0));
+            theirs.Fire(b, new Vector3(tipB, b.y, 0));
+            core.Charge(new Vector3(tipA, a.y, 0), coreSize);
+        }
+
+        for (float t = 0; t < 0.4f; t += Time.deltaTime)
+        {
+            Draw(Mathf.Lerp(a.x, 0, t / 0.4f), Mathf.Lerp(b.x, 0, t / 0.4f), 0f);
+            yield return null;
+        }
+        Impact(1f, 0.2f);
+
+        var me = battle.me;
+        var you = battle.opponent;
+        for (int step = 1; step <= 3; step++)
+        {
+            Step = step;
+            float p = me.level + (step >= 2 ? me.spirit : 0) + (step >= 3 ? me.luck : 0);
+            float q = you.level + (step >= 2 ? you.spirit : 0) + (step >= 3 ? you.luck : 0);
+            float target = Mathf.Clamp((p - q) / Mathf.Max(p + q, 1f) * 5f, -0.8f, 0.8f); // 強い方が押し込む
+            float from = x;
+            for (float t = 0; t < 1.2f; t += Time.deltaTime)
+            {
+                x = Mathf.Lerp(from, target, t / 0.4f) + 0.05f * Mathf.Sin(Time.time * 25f);
+                shake = Mathf.Max(shake, 0.04f);
+                Draw(x, x, 0.65f);
+                yield return null;
+            }
+        }
+
+        // 押し切る
+        float end = won ? b.x : a.x, start = x;
+        for (float t = 0; t < 0.35f; t += Time.deltaTime)
+        {
+            x = Mathf.Lerp(start, end, t / 0.35f);
+            Draw(x, x, 0.8f);
+            yield return null;
+        }
+        Impact(1f, 0.35f);
+        ClearEffects();
+
+        // 負けた方が吹き飛ぶ
+        var loser = (won ? right : left).transform;
+        var home = loser.position;
+        float side = Mathf.Sign(home.x);
+        for (float t = 0; t < 0.9f; t += Time.deltaTime)
+        {
+            loser.position = home + new Vector3(side * 5f * t, 5f * t - 4f * t * t, 0);
+            loser.rotation = Quaternion.Euler(0, side > 0 ? 270 : 90, 0) * Quaternion.Euler(-500f * t, 0, 0);
+            yield return null;
+        }
+    }
+
+    BattleEffect NewEffect(string kind, Color color)
+    {
+        var effect = new BattleEffect(kind, effectMaterial, color);
+        effects.Add(effect);
+        return effect;
+    }
+
+    void ClearEffects()
+    {
+        foreach (var e in effects) e.Destroy();
+        effects.Clear();
+    }
+
+    void Impact(float flash, float power) { Flash = flash; shake = power; }
+
+    // 「もう一度」の前に、技を消してキャラを元の位置に戻す
+    void ResetStage()
+    {
+        ClearEffects();
+        Flash = shake = 0f;
+        if (left == null) return;
+        left.transform.SetPositionAndRotation(new Vector3(-Spread, 0, 0), Quaternion.Euler(0, 135f, 0));
+        right.transform.SetPositionAndRotation(new Vector3(Spread, 0, 0), Quaternion.Euler(0, 225f, 0));
+    }
+
+    IEnumerator Turn(ShoutCharacter character, BattleData.Fighter fighter, float x, Color color)
     {
         Focus(x);
         Caption = fighter.name;
@@ -187,8 +288,20 @@ public class BattleDirector : MonoBehaviour
         bool done = false;
         if (string.IsNullOrEmpty(fighter.user_id)) done = true;
         else ShoutPlayer.Play(fighter.user_id, () => done = true);
-        while (!done || Time.time - start < MinTurnSec) yield return null;
+        // 叫んでいる間、手元の光が大きくなる
+        var charge = NewEffect(fighter.effect, color);
+        var animator = character.GetComponent<Animator>();
+        var handL = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+        var handR = animator.GetBoneTransform(HumanBodyBones.RightHand);
+        while (!done || Time.time - start < MinTurnSec)
+        {
+            charge.Charge((handL.position + handR.position) * 0.5f, Mathf.Min((Time.time - start) * 0.12f, 0.45f));
+            shake = Mathf.Max(shake, Mathf.Min((Time.time - start) * 0.006f, 0.025f));
+            yield return null;
+        }
         character.userId = "";
+        Impact(0.8f, 0.15f);
+        ClearEffects();
 
         Title = Caption = "";
         yield return new WaitForSeconds(0.3f);
@@ -209,7 +322,7 @@ public class BattleDirector : MonoBehaviour
     void Snap()
     {
         var cam = Camera.main.transform;
-        cam.position = cameraPosition;
+        cam.position = cameraBase = cameraPosition;
         cam.LookAt(cameraTarget);
     }
 
@@ -218,7 +331,10 @@ public class BattleDirector : MonoBehaviour
         if (left == null) return;
         var cam = Camera.main.transform;
         float k = 1f - Mathf.Exp(-6f * Time.deltaTime); // なめらかに寄る
-        cam.position = Vector3.Lerp(cam.position, cameraPosition, k);
+        cameraBase = Vector3.Lerp(cameraBase, cameraPosition, k);
+        cam.position = cameraBase + Random.insideUnitSphere * shake;
+        shake = Mathf.MoveTowards(shake, 0f, 0.6f * Time.deltaTime);
+        Flash = Mathf.MoveTowards(Flash, 0f, 3f * Time.deltaTime);
         cam.rotation = Quaternion.Slerp(cam.rotation, Quaternion.LookRotation(cameraTarget - cameraPosition), k);
     }
 }
