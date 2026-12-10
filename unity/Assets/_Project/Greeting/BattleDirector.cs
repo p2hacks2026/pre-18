@@ -199,7 +199,7 @@ public class BattleDirector : MonoBehaviour
         var go = Instantiate(model, new Vector3(x, 0, 0), Quaternion.Euler(0, yaw, 0));
         foreach (var r in go.GetComponentsInChildren<Renderer>())
             foreach (var m in r.materials)
-                if (!m.name.StartsWith("eye")) m.color = color; // 色を選ぶ機能ができるまで固定
+                if (!m.name.StartsWith("eye") && !m.name.StartsWith("brow")) m.color = color; // 色を選ぶ機能ができるまで固定
         return go.AddComponent<ShoutCharacter>();
     }
 
