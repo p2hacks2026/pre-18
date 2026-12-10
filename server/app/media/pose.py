@@ -14,9 +14,10 @@ from mediapipe.tasks.python import BaseOptions, vision
 
 from app.core import config
 
+# lite より遅い（約7秒の動画で20秒強）が、上体の傾きのずれと手足の震えが小さい
 MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
-             "pose_landmarker_lite/float16/latest/pose_landmarker_lite.task")
-MODEL_PATH = config.DATA_DIR / "models" / "pose_landmarker_lite.task"
+             "pose_landmarker_heavy/float16/latest/pose_landmarker_heavy.task")
+MODEL_PATH = config.DATA_DIR / "models" / "pose_landmarker_heavy.task"
 POINTS = 33
 
 
