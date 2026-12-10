@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: mouth_8
+    second: {fileID: 2100000, guid: b4628d50455baa1fde5639078cf63bc4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: brow_0.png
     second: {fileID: 2100000, guid: 056ad4ba8d78044692085defa377dbae, type: 2}
   - first:
