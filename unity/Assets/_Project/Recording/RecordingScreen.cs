@@ -16,7 +16,7 @@ public class RecordingScreen : MonoBehaviour
     const float MaxMegaBytes = 20f; // サーバー（routers/media.py）の上限
     const int SampleRate = 44100;
 
-    [Serializable] class NewUser { public string name = "テスト"; public string gender = "other"; public Empty avatar = new Empty(); }
+    [Serializable] class NewUser { public string name = "テスト"; public string gender = "other"; public Empty avatar = new Empty(); public string color = "#3399FF"; } // 色の選択（イハ）ができるまで固定
     [Serializable] class Empty { }
     [Serializable] class Created { public string user_id; }
 
