@@ -152,6 +152,13 @@
         "com.unity.modules.physics": "1.0.0"
       }
     },
+    "com.yasirkula.nativecamera": {
+      "version": "https://github.com/yasirkula/UnityNativeCamera.git#v1.5.2",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "95f3f3a007772c0e384ae984fd0295298d8f4978"
+    },
     "com.unity.modules.accessibility": {
       "version": "1.0.0",
       "depth": 0,
