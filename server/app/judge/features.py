@@ -51,8 +51,11 @@ def _frame_pitch(frame: np.ndarray, sr: int) -> tuple[float, float]:
     best = float(seg.max())
     # 1オクターブ低く間違えないよう、最大値の9割を超える最初の山を選ぶ
     tau = lo + int(np.argmax(seg >= 0.9 * best))
+    # そこはまだ坂の途中のことがあるので、山の頂点まで登る（途中で補間すると高さがマイナスなどのおかしな値になる）
+    while tau < hi - 1 and norm[tau + 1] > norm[tau]:
+        tau += 1
     # 山の頂点を左右の値から補間して細かく求める
-    if lo < tau < hi - 1:
+    if lo < tau < hi - 1 and norm[tau] >= norm[tau - 1]:
         a, b, c = norm[tau - 1], norm[tau], norm[tau + 1]
         denom = a - 2 * b + c
         offset = 0.5 * (a - c) / denom if denom != 0 else 0.0
