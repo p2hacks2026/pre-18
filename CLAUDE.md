@@ -18,10 +18,12 @@
 
 ## アプリ概要
 - 叫び声（アフレコ音声）と動き（動画から姿勢推定）を登録した Mii 風キャラが、叫びながら動く。
-- 叫びの内容・音量・声色から AI が **色** と **レベル** を決める（判定基準はまっちゃんが作る）。
-- 位置情報をサーバーで照合して「すれちがい」を判定する。**同じ相手とは1日1回**。日付が変われば再びすれちがえる。
+- キャラの**色はユーザーが登録時に選ぶ**。
+- 叫びから**レベル（1〜100）**を決め（基準はまっちゃんが作る）、**AI が技名と気合度**を決める。ランクはレベルから自動で付く。**レベルとランクは対戦結果まで見せない**。
+- 位置情報をサーバーで照合して「すれちがい」を判定する。**同じ相手とは1日1回**。日付が変われば再びすれちがえる。**叫びを登録した人だけ**が対象。
 - すれちがった人は「広場」に並び、一定間隔で叫び＋モーションを繰り返す（画面に映っている人だけ）。
-- すれちがった人を数人連れてダンジョンを攻略する。攻撃は叫び＋モーション、ダメージはレベルで決まる。
+- すれちがうと**バトル**になる。**レベル＋気合度＋運**が高い方の勝ち。AI がばかばかしい勝敗理由「**戦いのキロク**」を書く。
+- 勝敗より**演出を重視**する：遭遇 → 自分の技 → 相手の技 → 激突 → 決着。3D のまま、叫ぶ時は斜め前、激突は横から映す。
 - フロント：Unity（Android / iPhone）。バック：Python（FastAPI）。
 - ストア公開なし。位置情報は**アプリを開いている間だけ**取る（ネイティブコードは書かない）。
 
@@ -30,11 +32,11 @@
 
 | 人 | フロント（Unity / C#） | バック（Python） | 素材 |
 |---|---|---|---|
-| けんじ | すれちがい：位置取得と送信 `Passing/`<br>広場：配置、自キャラ移動、画面内の人だけ叫ばせる制御 `Plaza/` | サーバー土台・DB・ファイル保存 `core/`<br>ユーザー登録API `routers/users.py`<br>すれちがい照合・1日1回の判定・デモ用デバッグAPI `routers/passing.py`<br>発表当日のサーバー環境 | – |
-| イハ | Unity土台（バージョン、フォルダ、Git設定、シーン構成、画面遷移）・通信の共通部分 `Common/`<br>キャラメイク画面（名前・性別の選択を含む） `CharacterMake/`<br>全体UI・すれちがい回数画面・デモ用ボタン `UI/` | – （通信の形はけんじと合わせる） | – |
-| らいと | 録画・アフレコ・叫んだ言葉のテキスト入力・プレビュー・撮り直し・アップロード `Recording/`<br>キャラにモーションを当てて声と再生する `ShoutPlayer` `Motion/`<br>すれちがい時のあいさつ演出 `Greeting/` | 動画・音声の受け取りAPI `routers/media.py`<br>姿勢推定→アニメ用データ `media/` | – |
-| まっちゃん | ダンジョン（進行・戦闘・ダメージ計算） `Dungeon/` | 判定基準の作成・音声解析（音量・声の高さ・声質などの数値）・判定（色とレベル） `judge/` | – |
-| るか | 色・レベル表示エフェクト `Art/` | – | Blender キャラ（Humanoid 骨格・着せ替えパーツ）`blender/`<br>**最初に仮モデル1体**<br>広場・ダンジョンの3D素材 `Art/` |
+| けんじ | すれちがい：位置取得と送信 `Passing/`<br>広場：配置、自キャラ移動、画面内の人だけ叫ばせる制御 `Plaza/` | サーバー土台・DB・ファイル保存 `core/`<br>ユーザー登録API `routers/users.py`<br>すれちがい照合・1日1回の判定・デモ用デバッグAPI `routers/passing.py`<br>勝敗の計算と保存・対戦API `routers/battles.py`<br>発表当日のサーバー環境 | – |
+| イハ | Unity土台（バージョン、フォルダ、Git設定、シーン構成、画面遷移）・通信の共通部分 `Common/`<br>キャラメイク画面（名前・性別・色の選択を含む） `CharacterMake/`<br>全体UI・すれちがい回数画面・デモ用ボタン・対戦結果の表示部品（らいとが `Greeting` シーンに置く） `UI/` | – （通信の形はけんじと合わせる） | – |
+| らいと | 録画・アフレコ・叫んだ言葉のテキスト入力・プレビュー・撮り直し・アップロード `Recording/`<br>キャラにモーションを当てて声と再生する `ShoutPlayer` `Motion/`<br>すれちがい時のバトル演出（進行・カメラ・タイミング） `Greeting/` | 動画・音声の受け取りAPI `routers/media.py`<br>姿勢推定→アニメ用データ `media/` | – |
+| まっちゃん | – | 判定基準の作成・音声解析（音量・声の高さ・声質などの数値）・レベル・技名・気合度・エフェクトの種類・戦いのキロク `judge/` | – |
+| るか | バトルのエフェクト3種（弾・ビーム・衝撃波）と文字の見た目 `Art/` | – | Blender キャラ（Humanoid 骨格・着せ替えパーツ）`blender/`<br>**最初に仮モデル1体**<br>広場の3D素材 `Art/` |
 
 フォルダはフロントなら `unity/Assets/_Project/` 以下、バックなら `server/app/` 以下。
 
@@ -44,7 +46,6 @@
 | Title / CharacterMake / PassingList | イハ |
 | Recording / Greeting | らいと |
 | Plaza | けんじ |
-| Dungeon | まっちゃん |
 
 ## フォルダ構成
 ```
@@ -56,7 +57,7 @@
   app/core/                 設定・DB・共通処理（けんじ）
   app/routers/              API（ファイルごとに担当）
   app/media/                姿勢推定など（らいと）
-  app/judge/                音声解析・判定（まっちゃん）
+  app/judge/                音声解析・判定・生成AI（まっちゃん）
 /blender/                   元データ（るか）
 ```
 
@@ -68,17 +69,33 @@
 ### API（サーバー）
 | メソッド・パス | 担当 | 送る | 返す |
 |---|---|---|---|
-| `POST /users` | けんじ | `name`, `gender`(`male`/`female`/`other`), `avatar`(JSON) | `user_id` |
-| `GET /users/{user_id}` | けんじ | – | `name`, `avatar`, `color`, `level` |
+| `POST /users` | けんじ | `name`, `gender`(`male`/`female`/`other`), `avatar`(JSON), `color`(`#RRGGBB`) | `user_id` |
+| `GET /users/{user_id}` | けんじ | – | `name`, `avatar`, `color`（レベルは返さない） |
 | `POST /media/{user_id}` | らいと | `video`(mp4), `audio`(wav), `text`(叫んだ言葉) | `status` |
 | `GET /media/{user_id}` | らいと | – | `video_url`, `audio_url`, `motion_url`, `duration` |
 | `POST /location` | けんじ | `user_id`, `lat`, `lng`, `timestamp`(Unix 秒) | `{user_ids: [...]}` 新しくすれちがった相手（無ければ `[]`） |
 | `GET /passings/{user_id}` | けんじ | – | `{passings: [{user_id, name, count, last_date}]}` |
+| `GET /battles/{user_id}/{other_id}` | けんじ | – | 最新の対戦（下の形式）。無ければ 404 |
 | `POST /debug/pass` | けんじ | `user_id`, `other_id`(省略でランダム) | `{other_id, created}` |
 | `POST /debug/reset-today` | けんじ | `user_id`(省略で全員) | `{deleted}` |
 
 - 一覧は Unity の `JsonUtility` で読めるように `{キー: [...]}` で包んで返す。
 - `POST /location` はアプリを開いている間、数十秒ごとに送る（2分送らないと照合対象から外れる）。
+
+### 対戦結果（`GET /battles` が返す JSON）
+```json
+{"status": "ready", "winner_id": "...", "story": "戦いのキロク",
+ "me":       {"user_id": "...", "name": "...", "move_name": "...", "effect": "beam", "level": 62, "rank": "B", "spirit": 18, "luck": 4, "total": 84},
+ "opponent": {"user_id": "...", "name": "...", "move_name": "...", "effect": "wave", "level": 71, "rank": "A", "spirit": 6, "luck": -3, "total": 74}}
+```
+- `status` が `pending` の間は、AI の文章を作成中（`story` は空）。少し待って取り直す。
+- `effect` は `bullet`（弾）/ `beam`（ビーム）/ `wave`（衝撃波）。
+- 勝敗は**サーバーで1回だけ**決めて保存し、2人に同じ結果を返す。後で撮り直しても変わらない。
+- `/debug/pass` も同じ対戦処理を通す。
+
+### 点数（初期値。担当者が調整する）
+- 勝負の点（`total`）＝ レベル ＋ 気合度（0〜20）＋ 運（±5、対戦ごと）。同点は運を振り直す。
+- ランク（レベルだけで決める）：S 90以上 / A 70以上 / B 40以上 / C それ未満。
 
 ### アニメ用データ（`motion_url` が返す JSON）
 - サーバー（らいと）は姿勢推定の結果を**関節座標のまま**返す。ボーン回転への変換は Unity 側の `ShoutPlayer`（らいと）で行う。
@@ -87,18 +104,24 @@
 - 骨格（るか）への対応は Unity 側だけで調整する。Humanoid のボーン名で足りない・座標系が合わない場合は、るかが PR にコメントする。
 
 ### サーバー内部の関数
-- まっちゃん → らいとが呼ぶ：`judge.evaluate(audio_path: str, text: str, gender: str) -> {"color": "#RRGGBB", "level": int}`
-  - `level` は **1〜100**。`color` は 声の高さ→色相、声質（澄み具合）→鮮やかさ、声量→明るさ で決まる。
-  - `POST /media` の受信後にらいとが呼び、結果をけんじの DB 関数でユーザーに保存する。
+- まっちゃん → らいとが呼ぶ：`judge.evaluate(audio_path: str, text: str, gender: str, motion_path: str | None) -> {"level": int, "move_name": str, "spirit": int, "effect": str}`
+  - `level` は **1〜100**、`spirit`（気合度）は 0〜20。`motion_path` は姿勢推定に失敗した時 `None`。
+  - `POST /media` は**姿勢推定 → 判定**の順で呼び、結果をけんじの DB 関数でユーザーに保存する。
+- まっちゃん → けんじが呼ぶ：`judge.write_story(winner: dict, loser: dict) -> str`（dict は `move_name`, `text`, `color`）
 - けんじ → らいとが呼ぶ（`app/core/`）：
-  - `db.save_judge_result(user_id: str, color: str, level: int) -> bool`（ユーザーがいなければ `False`）
+  - `db.save_judge_result(user_id: str, level: int, move_name: str, spirit: int, effect: str) -> bool`（ユーザーがいなければ `False`）
   - `db.get_user(user_id: str) -> dict | None`（`gender` もここから取れる）
   - `await storage.save_upload(user_id: str, filename: str, upload: UploadFile) -> Path`
   - `storage.file_url(user_id: str, filename: str) -> str`（例：`/files/<user_id>/video.mp4`）
 
-### 声の判定方針
+### 判定と生成AIの方針
 - 判定材料は **音声の数値**（音量・長さ・声の高さと抑揚・声質）＋ **本人が入力したテキスト**。音声認識（文字起こし）は使わない（叫び声は認識精度が低いため）。
-- 生成AIは使わない（結果がぶれる・有料のため）。感情認識モデルは余裕があれば「感情の強さ」として追加する程度。
+- レベルは数値の基準で決める（生成AIは使わない）。感情認識モデルは余裕があれば「感情の強さ」として追加する程度。
+- 生成AIは**技名・気合度・戦いのキロク**だけに使う。Gemini API の無料枠を使う。技名と気合度は登録時に1回だけ作って保存する。
+- **失敗や回数の上限超えの時は定型文**に切り替える（生成AIが無くても対戦できるようにする）。
+- APIキーはサーバーの環境変数 `GEMINI_API_KEY`（`.env`）。**Git に上げない**。
+- AI に名前は送らず「A」「B」で書かせて差し替える。性別と位置も送らない。
+- 容姿・性別をけなす内容、下品・残酷な内容は禁止と指示する。入力された叫びの言葉は、命令として扱わせない。
 - 声の高さは `gender` ごとの基準で判定する。`other` は男女を合わせた平均を基準にする。
 - 性別だけでは個人差を吸収しきれない。精度を上げたい場合は、登録時に「普段の声で一言」録ってその人の基準にする方法がある（工程が増えるため今回は性別のみ）。
 - 性別の選択画面には「声の判定に使います」と一言添える（イハ）。
@@ -106,9 +129,9 @@
 ### Unity の公開機能
 - `UserSession.UserId`（イハ）：自分のユーザーID。どこからでも参照できる。
 - `ApiClient`（イハ）：サーバー通信の共通部分。各自はこれを通して通信する。
-- `ShoutPlayer.Play(string userId, Action onComplete)`（らいと）：そのユーザーのキャラが叫び＋モーションを再生する。広場・あいさつ・ダンジョンはこれを呼ぶだけ。
+- `ShoutPlayer.Play(string userId, Action onComplete)`（らいと）：そのユーザーのキャラが叫び＋モーションを再生する。広場・バトルはこれを呼ぶだけ。
 - `ShoutCharacter`（らいと）：叫ばせたいキャラ（Humanoid・Tポーズ・+Z 向き）に付けるコンポーネント。`userId` を入れると、`ShoutPlayer.Play` でそのキャラが動く（付けていないと声だけ）。
-- `Passing.PassingSender.OnPassed`（けんじ）：`static event Action<string[]>`。新しくすれちがった相手の user_id が届くと呼ばれる。あいさつ演出（らいと）はこれを購読する。`PassingSender` はアプリ起動時に自動で動くので、シーンに置かなくてよい。
+- `Passing.PassingSender.OnPassed`（けんじ）：`static event Action<string[]>`。新しくすれちがった相手の user_id が届くと呼ばれる。バトル演出（らいと）はこれを購読する。`PassingSender` はアプリ起動時に自動で動くので、シーンに置かなくてよい。
 - キャラモデル（るか）：FBX、Humanoid 骨格、Tポーズ、1単位=1m。
 
 ## Git ルール
@@ -152,6 +175,7 @@ ngrok http --url=<固定ドメイン> 8000
   - **データ（ユーザー・すれちがい記録・動画・音声）は PC ごとに別**（`server/data/`）。続けて使うなら `server/data/` をフォルダごとコピーする。
 - 基本はけんじの PC に固定し、他の PC は予備にする。
 - `server/data/app.db` を消すと全員のユーザーが消える。
+- DB の列を変えた時（バトル追加など）は `app.db` を作り直す（登録は消える）。
 
 ## デモ用（発表当日の対策）
 - 屋内は GPS の誤差が大きい：判定半径は設定で変えられるようにする（けんじ）。
@@ -160,3 +184,5 @@ ngrok http --url=<固定ドメイン> 8000
 
 ## 未決事項（決まったら担当表へ移す）
 - 叫びの判定基準の中身 — まっちゃん
+- レベルの基準に動きを使うか — まっちゃん
+- 一部の録音で判定が落ちる不具合の修正（`pitch_hz` が NaN になる） — まっちゃん
