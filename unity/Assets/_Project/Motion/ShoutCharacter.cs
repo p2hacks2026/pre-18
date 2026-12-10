@@ -1,0 +1,135 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+// 担当：らいと。叫ばせたいキャラ（Humanoid・Tポーズ・+Z 向き）に付けて userId を入れると、
+// ShoutPlayer.Play(userId, ...) でそのキャラが動く。
+[RequireComponent(typeof(Animator))]
+public class ShoutCharacter : MonoBehaviour
+{
+    public string userId;
+    public static readonly List<ShoutCharacter> All = new List<ShoutCharacter>();
+
+    // 手足：骨、子の骨、向きを決める mediapipe の点（始点・終点）。親の骨を先に並べる
+    static readonly (HumanBodyBones bone, HumanBodyBones child, int from, int to)[] Limbs =
+    {
+        (HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, 11, 13),
+        (HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, 13, 15),
+        (HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, 12, 14),
+        (HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, 14, 16),
+        (HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, 23, 25),
+        (HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, 25, 27),
+        (HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, 24, 26),
+        (HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, 26, 28),
+    };
+
+    // Tポーズの時の状態（キャラの向きを基準にした値）
+    class Rest { public Transform t; public Quaternion rotation, local; public Vector3 direction; }
+
+    Rest hips, spine;
+    readonly Rest[] limbs = new Rest[Limbs.Length];
+    MotionData motion;
+    float startTime;
+    bool ready;
+
+    void Awake() => Setup();
+    void OnEnable() => All.Add(this);
+    void OnDisable() => All.Remove(this);
+
+    public void Setup()
+    {
+        if (ready) return;
+        var animator = GetComponent<Animator>();
+        if (!animator.isHuman) { Debug.LogWarning("[ShoutCharacter] Humanoid ではないので動かせません", this); return; }
+        hips = Capture(animator, HumanBodyBones.Hips, null);
+        spine = Capture(animator, HumanBodyBones.Spine, null);
+        for (int i = 0; i < Limbs.Length; i++) limbs[i] = Capture(animator, Limbs[i].bone, Limbs[i].child);
+        ready = true;
+    }
+
+    Rest Capture(Animator animator, HumanBodyBones bone, HumanBodyBones? child)
+    {
+        var t = animator.GetBoneTransform(bone);
+        var toRoot = Quaternion.Inverse(transform.rotation);
+        return new Rest
+        {
+            t = t,
+            rotation = toRoot * t.rotation,
+            local = t.localRotation,
+            direction = child == null ? Vector3.up : toRoot * (animator.GetBoneTransform(child.Value).position - t.position),
+        };
+    }
+
+    public void PlayMotion(MotionData data) { motion = data; startTime = Time.time; }
+
+    [ContextMenu("叫ぶ（確認用・再生中に使う）")]
+    void TestPlay() => ShoutPlayer.Play(userId, null);
+
+    void LateUpdate()
+    {
+        if (motion == null || !ready) return;
+        int i = (int)((Time.time - startTime) * motion.fps);
+        if (i < motion.frames.Length) { Apply(motion.frames[i]); return; }
+
+        motion = null; // 終わったら元の姿勢に戻す
+        hips.t.localRotation = hips.local;
+        spine.t.localRotation = spine.local;
+        foreach (var r in limbs) r.t.localRotation = r.local;
+    }
+
+    // p：33点（Unity の向きに直したもの）。腰の位置は動かさず、骨の向きだけを合わせる
+    public void Apply(Vector3[] p)
+    {
+        var up = (p[11] + p[12]) - (p[23] + p[24]);
+        Turn(hips, p[24] - p[23], up);
+        Turn(spine, p[12] - p[11], up);
+        for (int i = 0; i < Limbs.Length; i++)
+        {
+            var target = p[Limbs[i].to] - p[Limbs[i].from];
+            if (target == Vector3.zero) continue; // 人が映る前のコマは 0 埋め
+            // shortcut: 骨のひねりは決めていない。手首などが不自然なら足す
+            limbs[i].t.rotation = transform.rotation * Quaternion.FromToRotation(limbs[i].direction, target) * limbs[i].rotation;
+        }
+    }
+
+    // 胴体：左→右の向きと上向きから、体の向きを決める
+    void Turn(Rest r, Vector3 right, Vector3 up)
+    {
+        var forward = Vector3.Cross(right, up);
+        if (forward == Vector3.zero) return;
+        r.t.rotation = transform.rotation * Quaternion.LookRotation(forward, up) * r.rotation;
+    }
+}
+
+// motion.json の中身
+public class MotionData
+{
+    [Serializable] class Header { public string format; public float fps; }
+
+    public float fps;
+    public Vector3[][] frames;
+    public float Duration => frames.Length / fps;
+
+    // 形がおかしければ null。JsonUtility は入れ子の配列を読めないので、frames は数字を順に取り出す
+    public static MotionData Parse(string json)
+    {
+        int at = json.IndexOf("\"frames\"", StringComparison.Ordinal);
+        if (at < 0) return null;
+        var header = JsonUtility.FromJson<Header>(json);
+        var n = json.Substring(at + "\"frames\"".Length).Split(new[] { '[', ']', ',', ':', '}', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        if (header.format != "mediapipe33" || header.fps <= 0 || n.Length == 0 || n.Length % 99 != 0) return null;
+
+        var frames = new Vector3[n.Length / 99][];
+        for (int f = 0, k = 0; f < frames.Length; f++)
+        {
+            frames[f] = new Vector3[33];
+            for (int j = 0; j < 33; j++, k += 3)
+                // MediaPipe は x=画像の右, y=下, z=カメラから奥。全部反転すると、正面向きのキャラの座標になる
+                frames[f][j] = -new Vector3(Num(n[k]), Num(n[k + 1]), Num(n[k + 2]));
+        }
+        return new MotionData { fps = header.fps, frames = frames };
+
+        static float Num(string s) => float.Parse(s, CultureInfo.InvariantCulture);
+    }
+}
