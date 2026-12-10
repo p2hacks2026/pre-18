@@ -28,16 +28,20 @@ async def upload(user_id: str, video: UploadFile = File(...), audio: UploadFile 
         storage.save_bytes(user_id, "text.txt", text.encode("utf-8"))
     except ValueError:  # storage が使えない user_id を拒否した時
         raise HTTPException(400, "bad user_id")
-    try:  # 判定は重いので別スレッドで（サーバーを止めない）
-        r = await run_in_threadpool(judge.evaluate, str(storage.file_path(user_id, "audio.wav")), text, user["gender"])
-    except Exception:  # 音声が読めない等。ファイルは保存済みのまま
-        raise HTTPException(422, "could not judge audio")
-    db.save_judge_result(user_id, r["color"], r["level"])
-    try:  # 姿勢推定も別スレッドで。失敗しても判定結果は残し、motion_url を null のままにする
+    # 判定が動きも使うので、姿勢推定 → 判定の順。どちらも重いので別スレッドで（サーバーを止めない）
+    try:  # 姿勢推定は失敗しても判定は続け、motion_url を null のままにする
         await run_in_threadpool(media.extract_motion, str(storage.file_path(user_id, "video.mp4")),
                                 str(storage.file_path(user_id, "motion.json")))
     except Exception:
         logging.getLogger(__name__).exception("pose estimation failed")
+    try:
+        r = await run_in_threadpool(judge.evaluate, str(storage.file_path(user_id, "audio.wav")), text, user["gender"])
+    except Exception:  # 音声が読めない等。ファイルは保存済みのまま
+        logging.getLogger(__name__).exception("judge failed")
+        raise HTTPException(422, "could not judge audio")
+    # shortcut: judge が技名・気合度・エフェクトを返すまでは仮の値。対応したら motion_path も渡す
+    db.save_judge_result(user_id, r["level"], r.get("move_name", "なぞの叫び"),
+                         r.get("spirit", 0), r.get("effect", "bullet"))
     return {"status": "ok"}
 
 
