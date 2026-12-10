@@ -18,6 +18,7 @@ public class ShoutPlayer : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
+        Application.targetFrameRate = 60; // スマホは初期設定が 30 で、動きがカクつく
         var go = new GameObject(nameof(ShoutPlayer));
         DontDestroyOnLoad(go);
         instance = go.AddComponent<ShoutPlayer>();

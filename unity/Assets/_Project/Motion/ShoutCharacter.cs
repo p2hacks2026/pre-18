@@ -69,8 +69,8 @@ public class ShoutCharacter : MonoBehaviour
     void LateUpdate()
     {
         if (motion == null || !ready) return;
-        int i = (int)((Time.time - startTime) * motion.fps);
-        if (i < motion.frames.Length) { Apply(motion.frames[i]); return; }
+        float at = (Time.time - startTime) * motion.fps;
+        if (at < motion.frames.Length) { Apply(motion.At(at)); return; }
 
         motion = null; // 終わったら元の姿勢に戻す
         hips.t.localRotation = hips.local;
@@ -114,6 +114,44 @@ public class MotionData
     public Vector3[][] frames;
     public float Duration => frames.Length / fps;
 
+    readonly Vector3[] blended = new Vector3[33];
+
+    // コマとコマの間の姿勢（position はコマ番号。小数なら次のコマと混ぜる）
+    public Vector3[] At(float position)
+    {
+        int i = (int)position;
+        var a = frames[i];
+        var b = frames[Mathf.Min(i + 1, frames.Length - 1)];
+        for (int j = 0; j < blended.Length; j++) blended[j] = Vector3.Lerp(a[j], b[j], position - i);
+        return blended;
+    }
+
+    // 姿勢推定の細かい震えを、前後 2 コマとの平均で減らす（近いコマほど重い。前後対称なので遅れない）
+    // shortcut: 固定の強さ。速いパンチの勢いが弱く見えるなら Radius を 1 にする
+    static Vector3[][] Smooth(Vector3[][] source)
+    {
+        const int Radius = 2;
+        var result = new Vector3[source.Length][];
+        for (int f = 0; f < source.Length; f++)
+        {
+            result[f] = new Vector3[33];
+            if (Empty(source[f])) continue; // 人が映っていないコマは 0 埋めのまま
+            float total = 0f;
+            for (int k = -Radius; k <= Radius; k++)
+            {
+                int n = f + k;
+                if (n < 0 || n >= source.Length || Empty(source[n])) continue;
+                float weight = Radius + 1 - Mathf.Abs(k);
+                for (int j = 0; j < 33; j++) result[f][j] += source[n][j] * weight;
+                total += weight;
+            }
+            for (int j = 0; j < 33; j++) result[f][j] /= total;
+        }
+        return result;
+
+        static bool Empty(Vector3[] frame) => frame[11] == Vector3.zero && frame[23] == Vector3.zero; // 肩と腰
+    }
+
     // 形がおかしければ null。JsonUtility は入れ子の配列を読めないので、frames は数字を順に取り出す
     public static MotionData Parse(string json)
     {
@@ -131,7 +169,7 @@ public class MotionData
                 // MediaPipe は x=画像の右, y=下, z=カメラから奥。全部反転すると、正面向きのキャラの座標になる
                 frames[f][j] = -new Vector3(Num(n[k]), Num(n[k + 1]), Num(n[k + 2]));
         }
-        return new MotionData { fps = header.fps, frames = frames };
+        return new MotionData { fps = header.fps, frames = Smooth(frames) };
 
         static float Num(string s) => float.Parse(s, CultureInfo.InvariantCulture);
     }
