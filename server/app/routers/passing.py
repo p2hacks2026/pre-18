@@ -25,6 +25,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.core import config, db
+from app.routers import battles
 
 router = APIRouter(tags=["passing"])
 
@@ -54,6 +55,21 @@ def require_user(user_id: str) -> None:
         raise HTTPException(status_code=404, detail=f"user not found: {user_id}")
 
 
+def registered(user_id: str) -> bool:
+    """叫びを登録した人（判定済み）だけがすれちがいの対象。"""
+    user = db.get_user(user_id)
+    return user is not None and user["level"] is not None
+
+
+def record_passing(user_id: str, other_id: str, now: float) -> bool:
+    """すれちがいを記録し、今日はじめてなら対戦を作る。新しく記録したら True。"""
+    date = today(now)
+    created = db.add_passing(user_id, other_id, date, now)
+    if created:
+        battles.create_battle(user_id, other_id, date, now)
+    return created
+
+
 # ---------------------------------------------------------------------------
 # POST /location
 # ---------------------------------------------------------------------------
@@ -79,14 +95,14 @@ def post_location(body: LocationRequest):
     db.save_location(body.user_id, body.lat, body.lng, body.timestamp, now)
 
     # 2. 近くにいる人を探して、すれちがいを記録する（その日すでにあれば何もしない）
-    date = today(now)
     others = db.get_recent_locations(
         since=now - config.LOCATION_TTL_SEC, exclude_user_id=body.user_id
-    )
+    ) if registered(body.user_id) else []
     for other in others:
         # 【変更ポイント】すれちがいの条件。距離以外の条件を足すならここ
-        if distance_m(body.lat, body.lng, other["lat"], other["lng"]) <= config.PASSING_RADIUS_M:
-            db.add_passing(body.user_id, other["user_id"], date, now)
+        if (distance_m(body.lat, body.lng, other["lat"], other["lng"]) <= config.PASSING_RADIUS_M
+                and registered(other["user_id"])):
+            record_passing(body.user_id, other["user_id"], now)
 
     # 3. まだ知らせていない相手を返す（相手側が先に記録した分も含む）
     return {"user_ids": db.pop_new_passings(body.user_id)}
@@ -143,9 +159,12 @@ def debug_pass(body: DebugPassRequest):
     require_debug()
     require_user(body.user_id)
 
+    if not registered(body.user_id):
+        raise HTTPException(status_code=400, detail="shout not registered")
+
     other_id = body.other_id
     if other_id is None:
-        candidates = db.list_other_user_ids(body.user_id)
+        candidates = [u for u in db.list_other_user_ids(body.user_id) if registered(u)]
         if not candidates:
             raise HTTPException(status_code=404, detail="no other users")
         other_id = random.choice(candidates)
@@ -153,9 +172,10 @@ def debug_pass(body: DebugPassRequest):
         raise HTTPException(status_code=400, detail="cannot pass yourself")
     else:
         require_user(other_id)
+        if not registered(other_id):
+            raise HTTPException(status_code=400, detail="other has no shout")
 
-    now = time.time()
-    created = db.add_passing(body.user_id, other_id, today(now), now)
+    created = record_passing(body.user_id, other_id, time.time())
     return {"other_id": other_id, "created": created}
 
 
