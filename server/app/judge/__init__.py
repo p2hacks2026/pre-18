@@ -23,7 +23,7 @@ GENDERS = ("male", "female", "other")
 
 
 def analyze(audio_path: str, text: str, gender: str, motion_path: str | None = None) -> dict:
-    """判定の途中経過もすべて返す（基準の調整・デバッグ用）。"""
+    """判定の途中経過もすべて返す（基準の調整・デバッグ用）。Gemini は使わない。"""
     if gender not in GENDERS:
         gender = "other"
     feat = features.extract(audio_path, gender)
@@ -33,11 +33,13 @@ def analyze(audio_path: str, text: str, gender: str, motion_path: str | None = N
     s = scoring.scores(feat, txt, emo, mot)
     lv, total = scoring.level(s)
     effect = words.effect(feat)
+    trait = words.trait(feat, s)
     return {
         "level": lv,
-        "move_name": words.move_name(text, effect, words.trait(feat, s), feat),
+        "move_name": words.move_name(text, effect, trait, feat),
         "spirit": words.spirit(s),
         "effect": effect,
+        "trait": trait,
         "total_score": total,
         "scores": s,
         "features": feat,
@@ -58,6 +60,8 @@ def evaluate(audio_path: str, text: str, gender: str, motion_path: str | None = 
     音声ファイルが読めないときは例外（soundfile.LibsndfileError など）を投げる。
     """
     r = analyze(audio_path, text, gender, motion_path)
+    # 技名と気合度は Gemini に決めてもらう。使えなければ定型文のまま
+    r.update(words.ai_move(text, r["effect"], r["trait"], r["scores"]) or {})
     return {k: r[k] for k in ("level", "move_name", "spirit", "effect")}
 
 
