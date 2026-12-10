@@ -111,18 +111,19 @@ def init_db() -> None:
 # ---------------------------------------------------------------------------
 # 3. ユーザー
 # ---------------------------------------------------------------------------
-def create_user(name: str, gender: str, avatar: dict) -> str:
+def create_user(name: str, gender: str, avatar: dict, color: str) -> str:
     """ユーザーを登録して、新しい user_id を返す。"""
     user_id = uuid.uuid4().hex  # 例："3f2a9c..."（32文字）
     with connect() as conn:
         conn.execute(
-            "INSERT INTO users (user_id, name, gender, avatar, created_at)"
-            " VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO users (user_id, name, gender, avatar, color, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
             (
                 user_id,
                 name,
                 gender,
                 json.dumps(avatar, ensure_ascii=False),
+                color,
                 datetime.now(timezone.utc).isoformat(),
             ),
         )
