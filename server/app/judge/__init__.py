@@ -2,7 +2,10 @@
 
 らいとの routers/media.py から呼ぶ：
     from app import judge
-    result = judge.evaluate(audio_path, text, gender)   # {"color": "#RRGGBB", "level": int}
+    r = judge.evaluate(audio_path, text, gender, motion_path)
+    # {"level": int, "move_name": str, "spirit": int, "effect": str}
+けんじの routers/battles.py から呼ぶ：
+    story = judge.write_story(winner, loser)   # {A}＝勝った人、{B}＝負けた人
 
 判定の流れ：
   1. features.extract      音声の数値（音量・長さ・声の高さと抑揚・明るさ・荒さ）
@@ -13,7 +16,7 @@
 
 from __future__ import annotations
 
-from . import emotion, features, scoring
+from . import emotion, features, scoring, words
 
 GENDERS = ("male", "female", "other")
 
@@ -27,9 +30,13 @@ def analyze(audio_path: str, text: str, gender: str) -> dict:
     emo = emotion.predict(audio_path)
     s = scoring.scores(feat, txt, emo)
     lv, total = scoring.level(s)
+    effect = words.effect(feat)
     return {
         "color": scoring.color(s),
         "level": lv,
+        "move_name": words.move_name(text, effect, words.trait(feat, s), feat),
+        "spirit": words.spirit(s),
+        "effect": effect,
         "total_score": total,
         "scores": s,
         "features": feat,
@@ -38,14 +45,26 @@ def analyze(audio_path: str, text: str, gender: str) -> dict:
     }
 
 
-def evaluate(audio_path: str, text: str, gender: str) -> dict:
-    """叫び声から色とレベルを決める。
+def evaluate(audio_path: str, text: str, gender: str, motion_path: str | None = None) -> dict:
+    """叫び声からレベル・技名・気合度・エフェクトの種類を決める。
 
-    audio_path: wav ファイルのパス
-    text:       本人が入力した叫びの言葉
-    gender:     "male" / "female" / "other"（それ以外は "other" 扱い）
-    返り値:      {"color": "#RRGGBB", "level": int}
+    audio_path:  wav ファイルのパス
+    text:        本人が入力した叫びの言葉
+    gender:      "male" / "female" / "other"（それ以外は "other" 扱い）
+    motion_path: motion.json のパス（姿勢推定に失敗した時は None）。今はまだ使わない
+    返り値:       {"level": 1〜100, "move_name": str, "spirit": 0〜20, "effect": "bullet"|"beam"|"wave"}
+                 "color" も返すが、media.py が新しい形に変わったら消す。
     音声ファイルが読めないときは例外（soundfile.LibsndfileError など）を投げる。
     """
     r = analyze(audio_path, text, gender)
-    return {"color": r["color"], "level": r["level"]}
+    return {k: r[k] for k in ("level", "move_name", "spirit", "effect", "color")}
+
+
+def write_story(winner: dict, loser: dict) -> str:
+    """戦いのキロク（勝敗の理由）を書く。
+
+    winner / loser: {"move_name": str, "text": str, "color": "#RRGGBB"}
+    返り値の {A} は勝った人、{B} は負けた人。名前への差し替えは呼ぶ側で行う：
+        story.replace("{A}", 勝った人の名前).replace("{B}", 負けた人の名前)
+    """
+    return words.write_story(winner, loser)
