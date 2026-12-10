@@ -46,6 +46,8 @@
 | Plaza | けんじ |
 | Dungeon | まっちゃん |
 
+- シーンファイルは担当のフォルダに置く：`UI/Title.unity` `UI/PassingList.unity` `CharacterMake/CharacterMake.unity` `Recording/Recording.unity` `Greeting/Greeting.unity` `Plaza/Plaza.unity` `Dungeon/Dungeon.unity`（すべて `unity/Assets/_Project/` 以下）。最初に起動するのは Title。
+
 ## フォルダ構成
 ```
 /CLAUDE.md
@@ -123,6 +125,12 @@
 - Python は **3.10 以上**（DB で SQLite の `RETURNING` を使うため）。本番はけんじの PC の 3.15。
 - 起動手順は `server/README.md`。
 
+## Unity 環境（イハ）
+- Unity **6000.6.12f1**、テンプレート Universal 3D（URP）。全員このバージョンを Unity Hub で入れる（モジュール：Android Build Support。iPhone 用ビルドをする人は iOS Build Support も）。
+- 画面は**縦固定**。アプリ名は仮で `pre-18`、パッケージ名 `com.p2hacks2026.pre18`。
+- iPhone 用の位置情報・カメラ・マイクの説明文は Player Settings に設定済み。
+- 初期設定は Unity メニュー **Tools → Project Setup** で入る（何度実行しても同じ結果）。
+
 ## デモ用（発表当日の対策）
 - 屋内は GPS の誤差が大きい：判定半径は設定で変えられるようにする（けんじ）。
 - 「すれちがった扱いにする」「1日1回の制限を解除する」デバッグ機能：サーバー側けんじ、ボタンはイハ。
@@ -130,4 +138,3 @@
 
 ## 未決事項（決まったら担当表へ移す）
 - 叫びの判定基準の中身 — まっちゃん
-- Unity のバージョン — イハ（Python は「サーバー環境」に記載）
