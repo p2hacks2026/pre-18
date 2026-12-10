@@ -21,6 +21,8 @@ async def upload(user_id: str, video: UploadFile = File(...), audio: UploadFile 
         if f.size is not None and f.size > MAX_BYTES:
             raise HTTPException(413, "file too large")
     try:
+        # 撮り直しで姿勢推定が失敗しても、前の動きが新しい声と混ざらないように先に消す
+        storage.file_path(user_id, "motion.json").unlink(missing_ok=True)
         await storage.save_upload(user_id, "video.mp4", video)
         await storage.save_upload(user_id, "audio.wav", audio)
         storage.save_bytes(user_id, "text.txt", text.encode("utf-8"))
@@ -52,9 +54,12 @@ def info(user_id: str):
             duration = w.getnframes() / w.getframerate()
     except (wave.Error, EOFError):  # 短い壊れたファイルは EOFError
         raise HTTPException(422, "audio is not wav")
+    def url(path):  # ?v=更新時刻：撮り直すと URL が変わり、アプリ側が古いキャッシュを使わない
+        return f"{storage.file_url(user_id, path.name)}?v={path.stat().st_mtime_ns}"
+
     return {
-        "video_url": storage.file_url(user_id, video.name),
-        "audio_url": storage.file_url(user_id, audio.name),
-        "motion_url": storage.file_url(user_id, motion.name) if motion.exists() else None,  # 姿勢推定が出来るまで null
+        "video_url": url(video),
+        "audio_url": url(audio),
+        "motion_url": url(motion) if motion.exists() else None,  # 姿勢推定が出来るまで null
         "duration": duration,
     }

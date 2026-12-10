@@ -45,8 +45,6 @@ public class ShoutPlayer : MonoBehaviour
 
     IEnumerator Load(string userId, Action<AudioClip> done)
     {
-        if (cache.TryGetValue(userId, out var cached)) { done(cached); yield break; }
-
         // shortcut: URL は Resources の ServerUrl.txt（Git に上げない）から読む仮実装。イハの ApiClient ができたら差し替える
         var asset = Resources.Load<TextAsset>("ServerUrl");
         var baseUrl = asset == null ? null : asset.text.Trim().TrimEnd('/');
@@ -61,6 +59,8 @@ public class ShoutPlayer : MonoBehaviour
             var audioUrl = JsonUtility.FromJson<MediaInfo>(info.downloadHandler.text).audio_url;
             if (string.IsNullOrEmpty(audioUrl)) { done(null); yield break; }
             if (!audioUrl.StartsWith("http")) audioUrl = baseUrl + audioUrl;
+            // キーは URL（?v= 付き）。撮り直すと URL が変わるので取り直す
+            if (cache.TryGetValue(audioUrl, out var cached)) { done(cached); yield break; }
 
             using (var audio = UnityWebRequestMultimedia.GetAudioClip(audioUrl, AudioType.WAV))
             {
@@ -68,7 +68,7 @@ public class ShoutPlayer : MonoBehaviour
                 yield return audio.SendWebRequest();
                 if (audio.result != UnityWebRequest.Result.Success) { Debug.LogWarning($"[ShoutPlayer] 音声の取得に失敗：{audio.error}"); done(null); yield break; }
                 var clip = DownloadHandlerAudioClip.GetContent(audio);
-                cache[userId] = clip;
+                cache[audioUrl] = clip;
                 done(clip);
             }
         }
