@@ -1,6 +1,6 @@
 """数値 → レベル（担当：まっちゃん）
 
-features（音声の数値・テキスト）・motion（動き）・emotion（感情モデル）の結果を組み合わせる。
+features（音声の数値・テキスト）・motion（動き）の結果を組み合わせる。
 基準値は criteria.py にある。
 """
 
@@ -17,8 +17,8 @@ def _norm(value: float | None, key: str, default: float = 0.0) -> float:
     return min(max((value - lo) / (hi - lo), 0.0), 1.0)
 
 
-def scores(feat: dict, text: dict, emo: dict | None, mot: dict | None = None) -> dict:
-    """判定に使う 0〜1 の点数。感情モデルや動きが無ければ、その点数は None。"""
+def scores(feat: dict, text: dict, mot: dict | None = None) -> dict:
+    """判定に使う 0〜1 の点数。動きが測れなければ motion は None。"""
     motion = None
     if mot is not None:
         motion = sum(w * _norm(mot[k], k) for k, w in C.MOTION_WEIGHTS.items()) / sum(C.MOTION_WEIGHTS.values())
@@ -33,16 +33,12 @@ def scores(feat: dict, text: dict, emo: dict | None, mot: dict | None = None) ->
         "voice": _norm(feat["voiced_ratio"], "voiced_ratio"),  # 声らしさ。雑音だけなら 0
         "text": _norm(text["text_score"], "text_score"),
         "motion": motion,
-        "arousal": emo["arousal"] if emo else None,
-        "valence": emo["valence"] if emo else None,
     }
 
 
 def level(s: dict) -> tuple[int, float]:
     """(レベル, 合計点 0〜1)。"""
-    weights = {k: w for k, w in C.LEVEL_WEIGHTS.items() if s.get(k) is not None}
-    total_w = sum(weights.values())
-    total = sum(w * s[k] for k, w in weights.items()) / total_w if total_w else 0.0
+    total = sum(w * s[k] for k, w in C.LEVEL_WEIGHTS.items()) / sum(C.LEVEL_WEIGHTS.values())
     if s.get("motion") is not None:
         total = (1 - C.LEVEL_MOTION_SHARE) * total + C.LEVEL_MOTION_SHARE * s["motion"]
     total *= s["voice"]  # 声が入っていなければ、音が大きくても動きが激しくても点を付けない

@@ -43,8 +43,6 @@ COLUMNS = [
     ("motion_speed", "動き速さ"),
     ("motion_reach", "腕の広がり"),
     ("motion_stance", "足の開き"),
-    ("arousal", "興奮度"),
-    ("valence", "ポジ度"),
 ]
 
 
@@ -60,7 +58,6 @@ def _row(path: Path, gender_opt: str | None) -> dict:
     row.update(r["features"])
     row.update(r["text"])
     row.update(r["motion"] or {})
-    row.update(r["emotion"] or {})
     return row
 
 
