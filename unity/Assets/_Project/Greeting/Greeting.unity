@@ -354,27 +354,27 @@ MonoBehaviour:
   dummy:
     status: 
     winner_id: 
-    story: 
+    story: "\u3042\u3044\u3066\u306E\u58F0\u304C\u5927\u304D\u3059\u304E\u3066\u3001\u3089\u3044\u3068\u306E\u524D\u9AEA\u304C\u52DD\u624B\u306B\u52DD\u5229\u306E\u30DD\u30FC\u30BA\u3092\u6C7A\u3081\u305F\u3002"
     me:
       user_id: 
       name: "\u3089\u3044\u3068"
       move_name: "\u7D05\u84EE\u53CC\u638C\u6CE2"
       effect: 
-      rank: 
-      level: 0
-      spirit: 0
-      luck: 0
-      total: 0
+      rank: B
+      level: 62
+      spirit: 18
+      luck: 4
+      total: 84
     opponent:
       user_id: 
       name: "\u3042\u3044\u3066"
       move_name: "\u306A\u305E\u306E\u53EB\u3073"
       effect: 
-      rank: 
-      level: 0
-      spirit: 0
-      luck: 0
-      total: 0
+      rank: A
+      level: 71
+      spirit: 6
+      luck: -3
+      total: 74
 --- !u!4 &1704728965
 Transform:
   m_ObjectHideFlags: 0
