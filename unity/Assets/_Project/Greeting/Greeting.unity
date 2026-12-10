@@ -351,6 +351,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleDirector
   model: {fileID: 919132149155446097, guid: aa7b16c9f37e8724cb0032132203f9d9, type: 3}
+  effectMaterial: {fileID: 2100000, guid: 1129acf66f0070143b8f79c7168d9510, type: 2}
   dummy:
     status: 
     winner_id: 
@@ -359,7 +360,7 @@ MonoBehaviour:
       user_id: 
       name: "\u3089\u3044\u3068"
       move_name: "\u7D05\u84EE\u53CC\u638C\u6CE2"
-      effect: 
+      effect: beam
       rank: B
       level: 62
       spirit: 18
@@ -369,7 +370,7 @@ MonoBehaviour:
       user_id: 
       name: "\u3042\u3044\u3066"
       move_name: "\u306A\u305E\u306E\u53EB\u3073"
-      effect: 
+      effect: wave
       rank: A
       level: 71
       spirit: 6

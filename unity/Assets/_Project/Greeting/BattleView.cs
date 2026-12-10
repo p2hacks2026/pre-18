@@ -27,6 +27,13 @@ public class BattleView : MonoBehaviour
             GUI.color = Color.white;
         }
 
+        if (director.Flash > 0f)
+        {
+            GUI.color = new Color(1, 1, 1, director.Flash);
+            GUI.DrawTexture(new Rect(0, 0, width, 400), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+
         var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
         bool dark = director.Black > 0f;
         bool result = director.Step == 4;
