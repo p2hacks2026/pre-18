@@ -222,7 +222,7 @@ GameObject:
   - component: {fileID: 987610650}
   - component: {fileID: 987610649}
   m_Layer: 0
-  m_Name: RecordingTest
+  m_Name: RecordingScreen
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -239,7 +239,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b4afc81e27d22614ab1121704bc6952a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RecordingTest
+  m_EditorClassIdentifier: Assembly-CSharp::RecordingScreen
 --- !u!4 &987610650
 Transform:
   m_ObjectHideFlags: 0
