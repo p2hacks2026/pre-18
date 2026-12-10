@@ -181,7 +181,7 @@ ngrok http --url=<固定ドメイン> 8000
 
 ## Unity 環境（イハ）
 - Unity **6000.6.12f1**、テンプレート Universal 3D（URP）。全員このバージョンを Unity Hub で入れる（モジュール：Android Build Support。iPhone 用ビルドをする人は iOS Build Support も）。
-- 画面は**縦固定**。アプリ名は仮で `pre-18`、パッケージ名 `com.p2hacks2026.pre18`。
+- 画面は**横固定**。アプリ名は仮で `pre-18`、パッケージ名 `com.p2hacks2026.pre18`。
 - iPhone 用の位置情報・カメラ・マイクの説明文は Player Settings に設定済み。
 - 初期設定は Unity メニュー **Tools → Project Setup** で入る（何度実行しても同じ結果）。
 
