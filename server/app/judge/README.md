@@ -1,11 +1,16 @@
 # judge：声の判定（担当：まっちゃん）
 
-叫び声（wav）と叫んだ言葉から **色**（`#RRGGBB`）と **レベル**（1〜100）を決める。
-生成AIは使わない。同じ音声とテキストなら毎回同じ結果になる。
+叫び声（wav）と叫んだ言葉から **レベル**（1〜100）・**技名**・**気合度**（0〜20）・**エフェクトの種類** を決め、対戦の **戦いのキロク** を書く。
+今は生成AIを使わず、技名・気合度・キロクは定型文と数値で決めている（`words.py`）。あとで Gemini を足す。
+色はユーザーが選ぶ仕様に変わったので、`media.py` が新しい形になったら消す。
 
 ```python
 from app import judge
-judge.evaluate(audio_path, text, gender)   # {"color": "#DC4992", "level": 63}
+judge.evaluate(audio_path, text, gender, motion_path)
+# {"level": 63, "move_name": "無限のうおおお波", "spirit": 12, "effect": "wave", "color": "#DC4992"}
+
+story = judge.write_story(winner, loser)   # dict は move_name, text, color
+story.replace("{A}", 勝った人の名前).replace("{B}", 負けた人の名前)
 ```
 
 ## 判定の材料
@@ -17,6 +22,9 @@ judge.evaluate(audio_path, text, gender)   # {"color": "#DC4992", "level": 63}
 
 - レベル：音量・長さ・声の高さ・興奮度・テキストの点数（0〜1）に重みをかけて合計する。
 - レベル：合計点 0〜1 を 1〜100 に伸ばす。
+- 気合度：言葉の勢い・抑揚・長さ。
+- 技名：声の特徴（大小・高低・長短のうち一番目立つもの）＋叫んだ言葉＋エフェクトごとの言葉。言葉の一覧は `words.py`。
+- エフェクト：かなり高い声＝`beam`、長い声＝`wave`、それ以外＝`bullet`。
 - 色（HSV）：
   - 声の高さ → 色相：普段の声より低い＝青 → 中くらい＝緑 → 高い＝黄 → とても高い＝ピンク
   - 声質（澄み具合）→ 鮮やかさ：ささやき・ハスキー＝くすんだ色（グレー・ベージュ寄り）⇔ 芯のある声＝鮮やか
