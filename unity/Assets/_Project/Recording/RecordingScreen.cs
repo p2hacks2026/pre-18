@@ -4,13 +4,14 @@ using System.IO;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 using UnityEngine.Video;
 #if UNITY_ANDROID
 using UnityEngine.Android;
 #endif
 
-// 担当：らいと。録画画面：動きを撮る → 動画を見ながらアフレコ → 聞き直す → 言葉を入れて送る。
-// shortcut: 画面は OnGUI の仮のもの。全体UI（イハ）の見た目が決まったら作り替える
+// 担当：らいと（画面の見た目と技名の確認：まっちゃん）
+// 録画画面：動きを撮る → 動画を見ながらアフレコ → 聞き直す → 言葉を入れて送る → キャラと技名を見て決める。
 public class RecordingScreen : MonoBehaviour
 {
     const int MaxSeconds = 10;
@@ -26,7 +27,32 @@ public class RecordingScreen : MonoBehaviour
     AudioSource source;
     AudioClip voice;
     bool busy, sent;
-    string message = "「撮影」を押して、動きを撮ってください";
+    string message = "カメラを押して、動きを撮ってください";
+
+    // 送った後：自分のキャラが動きと声を再現し、技名を出して「はい／いいえ」を聞く
+    [Serializable] class UserInfo { public string color; public Face avatar; }
+    [Serializable] class SendResult { public string move_name, trait; }
+    ShoutCharacter character;
+    SendResult result;       // null でない間は「はい／いいえ」を待っている
+    bool playing, judging, helpOpen;
+    Texture2D cameraIcon, micIcon, headphonesIcon, helpIcon, ring;
+    RectTransform shadow;    // キャラの足元の影
+
+    GUISkin skin;            // この画面だけの見た目（ほかの画面のボタンは変えない）
+
+    // 【変更ポイント】四角いボタンの色（ふつう・指を乗せた時・押した時・文字）
+    static readonly Color ButtonColor = new Color(0.95f, 0.95f, 0.95f), ButtonHover = new Color(0.86f, 0.86f, 0.86f),
+        ButtonPressed = new Color(0.70f, 0.70f, 0.70f), ButtonText = new Color(0.25f, 0.25f, 0.25f);
+
+    // 【変更ポイント】パネルと文字の色（キャラメイク画面のイメージに合わせる）
+    static readonly Color PanelColor = new Color(1f, 0.83f, 0.29f), PanelRim = new Color(1f, 0.94f, 0.66f),
+        PanelEdge = new Color(0.87f, 0.70f, 0.28f), TextColor = new Color(0.30f, 0.20f, 0.11f),
+        EmptyColor = new Color(0.92f, 0.91f, 0.89f), BackColor = new Color(0.97f, 0.93f, 0.84f);
+
+    // 【変更ポイント】キャラの映り方
+    const float CameraFov = 40f, CameraDistance = 5f, CameraHeight = 0.73f;
+    const float PlazaShift = 0.2f; // 背景の広場を右へずらす量（画像の横幅に対して）
+    const float Half = 0.54f; // 画面の横幅のうち、左側（映像とセリフ）の割合
 
     void Start()
     {
@@ -38,45 +64,287 @@ public class RecordingScreen : MonoBehaviour
         player.audioOutputMode = VideoAudioOutputMode.None; // 撮影時の音は使わない
         player.errorReceived += (_, error) => message = "動画を再生できません：" + error;
 
+        cameraIcon = Resources.Load<Texture2D>("RecordingIcons/rec_camera");
+        micIcon = Resources.Load<Texture2D>("RecordingIcons/rec_mic");
+        headphonesIcon = Resources.Load<Texture2D>("RecordingIcons/rec_headphones");
+        helpIcon = Resources.Load<Texture2D>("RecordingIcons/rec_help");
+        ring = Resources.Load<Texture2D>("RecordingIcons/rec_ring");
+        MakeBackground();
+
         serverUrl = UserSession.ServerUrl;
         // 未登録なら、先にキャラを作る
         if (UserSession.UserId == "" && Application.CanStreamedLevelBeLoaded("CharacterMake")) SceneFade.Load("CharacterMake");
+        else StartCoroutine(ShowCharacter());
+    }
+
+    void OnDestroy() => ShoutPlayer.Stop(); // 画面を移る時は、叫び声を止める
+
+    // 広場の景色と、キャラの足元の影。キャラの後ろに映す
+    void MakeBackground()
+    {
+        var view = Camera.main;
+        if (view == null) return;
+        view.clearFlags = CameraClearFlags.SolidColor;
+        view.backgroundColor = BackColor;
+        var canvas = new GameObject("Background").AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceCamera;
+        canvas.worldCamera = view;
+        canvas.planeDistance = 30f;
+        canvas.sortingOrder = -100; // 顔の目や口より先に描く
+        // 画面いっぱいに切り抜く。左側はパネルで隠れるので、噴水がキャラの後ろに来るように右へずらす
+        var plaza = Picture("rec_plaza").GetComponent<RawImage>();
+        if (plaza.texture != null)
+        {
+            plaza.texture.wrapMode = TextureWrapMode.Mirror;
+            float fit = (float)plaza.texture.width / plaza.texture.height / view.aspect; // 横長の画面ほど、上下を切る
+            plaza.uvRect = fit < 1f ? new Rect(-PlazaShift, (1f - fit) * 0.35f, 1f, fit) : new Rect(0.5f - 0.5f / fit - PlazaShift, 0f, 1f / fit, 1f);
+        }
+        shadow = Picture("rec_shadow");
+
+        RectTransform Picture(string name)
+        {
+            var image = new GameObject(name).AddComponent<RawImage>();
+            image.texture = Resources.Load<Texture2D>("RecordingIcons/" + name);
+            var area = image.rectTransform;
+            area.SetParent(canvas.transform, false);
+            area.anchorMin = Vector2.zero;
+            area.anchorMax = Vector2.one;
+            area.offsetMin = area.offsetMax = Vector2.zero;
+            return area;
+        }
+    }
+
+    // 自分のキャラを、登録した色と顔で立たせる
+    IEnumerator ShowCharacter()
+    {
+        var model = Resources.Load<GameObject>("PlazaCharacter");
+        if (model == null) { Debug.LogWarning("[Recording] キャラのモデルがありません"); yield break; }
+        // キャラの正面（カメラの側）から照らす。シーンの初期の光は後ろからで、顔が暗くなるため
+        var sun = FindFirstObjectByType<Light>();
+        if (sun != null) sun.transform.rotation = Quaternion.Euler(35f, 200f, 0f);
+        character = Instantiate(model, Vector3.zero, Quaternion.identity).AddComponent<ShoutCharacter>();
+        if (UserSession.UserId == "" || UserSession.ServerUrl == "") yield break;
+
+        using var request = UnityWebRequest.Get($"{UserSession.ServerUrl}/users/{UserSession.UserId}");
+        request.SetRequestHeader("ngrok-skip-browser-warning", "true");
+        request.timeout = 10;
+        yield return request.SendWebRequest();
+        if (request.result != UnityWebRequest.Result.Success) { Debug.LogWarning("[Recording] 色と顔を取れませんでした：" + request.error); yield break; }
+        var info = JsonUtility.FromJson<UserInfo>(request.downloadHandler.text);
+        if (ColorUtility.TryParseHtmlString(info.color, out var color)) character.Tint(color);
+        character.SetFace(info.avatar);
+    }
+
+    // キャラが画面の右側の真ん中に映るように、カメラを置く（キャラは +Z 向き）
+    void LateUpdate()
+    {
+        var view = Camera.main;
+        if (view == null) return;
+        var safe = Screen.safeArea;
+        float center = (safe.x + safe.width * (1f + Half) / 2f) / Screen.width; // 右側の真ん中（0〜1）
+        float halfWidth = CameraDistance * Mathf.Tan(CameraFov * 0.5f * Mathf.Deg2Rad) * view.aspect;
+        view.fieldOfView = CameraFov;
+        view.transform.SetPositionAndRotation(new Vector3((center * 2f - 1f) * halfWidth, CameraHeight, CameraDistance), Quaternion.Euler(0f, 180f, 0f));
+        if (shadow == null) return;
+        float feet = 0.5f - CameraHeight / (2f * CameraDistance * Mathf.Tan(CameraFov * 0.5f * Mathf.Deg2Rad)); // 足元の高さ（0〜1）
+        shadow.anchorMin = new Vector2(center - 0.16f / view.aspect, feet - 0.035f);
+        shadow.anchorMax = new Vector2(center + 0.16f / view.aspect, feet + 0.035f);
     }
 
     void OnGUI()
     {
-        // 横向き：高さを 400 として描く
-        float scale = Screen.height / 400f;
-        GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
+        // 切り欠きを避けた範囲に、高さを 400 として描く
+        var safe = Screen.safeArea;
+        float scale = safe.height / 400f;
+        GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity, new Vector3(scale, scale, 1));
+        if (skin == null) skin = MakeSkin();
+        GUI.skin = skin;
         GUI.skin.label.fontSize = GUI.skin.button.fontSize = GUI.skin.textField.fontSize = 18;
         GUI.skin.label.wordWrap = true;
-        float width = Screen.width / scale;
-
-        GUILayout.BeginArea(new Rect(20, 20, 220, 360));
-        GUI.enabled = !busy;
-        if (GUILayout.Button(videoPath == null ? "撮影" : "撮り直す", GUILayout.Height(50))) Record();
-        GUI.enabled = !busy && videoPath != null;
-        if (GUILayout.Button("声を入れる", GUILayout.Height(50))) StartCoroutine(Dub());
-        GUI.enabled = !busy && voice != null;
-        if (GUILayout.Button("聞き直す", GUILayout.Height(50))) StartCoroutine(Preview());
-        GUI.enabled = !busy;
-        GUILayout.Label("叫んだ言葉");
-        shout = PhoneTextField.Draw("shout", shout, 50, 36);
-        GUI.enabled = !busy && audioPath != null && shout.Trim() != "" && serverUrl.Trim() != "";
-        if (GUILayout.Button("送信", GUILayout.Height(50))) StartCoroutine(Send());
+        float width = safe.width / scale;
+        LeftGUI(width * Half);
+        RightGUI(width * Half + 12f, width - 12f);
+        if (helpOpen) HelpGUI(width);
         GUI.enabled = true;
-        if (sent && Application.CanStreamedLevelBeLoaded("Forest") && GUILayout.Button("広場へ", GUILayout.Height(40)))
-            SceneFade.Load("Forest");
-        GUILayout.EndArea();
+    }
 
-        GUI.Label(new Rect(260, 285, width - 280, 60), message);
-        GUI.Label(new Rect(260, 350, 70, 30), "接続先");
-        GUI.enabled = !busy;
-        serverUrl = PhoneTextField.Draw(new Rect(330, 350, width - 350, 30), "url", serverUrl, 200);
+    [ContextMenu("技名の確認を出す（確認用・再生中に使う）")]
+    void TestResult() => result = new SendResult { move_name = "永遠のファイナルファイアーアタックインパクト", trait = "loud" };
+
+    // 左：アイコン3つ、映像、セリフと送信
+    void LeftGUI(float right)
+    {
+        Panel(new Rect(6, 4, right - 6, 392));
+        bool free = !busy && !helpOpen;
+        bool editing = free && result == null;
+        if (Icon(new Rect(14, 8, 64, 64), cameraIcon, editing)) Record();
+        if (Icon(new Rect(86, 8, 64, 64), micIcon, editing && videoPath != null)) StartCoroutine(Dub());
+        // 技名が出ている間は、キャラの方をもう一度見る
+        if (Icon(new Rect(158, 8, 64, 64), headphonesIcon, free && voice != null && !playing))
+        {
+            if (result == null) StartCoroutine(Preview()); else PlayCharacter();
+        }
+        GUI.enabled = editing;
+        if (sent && result == null && GUI.Button(new Rect(right - 96, 20, 84, 40), "広場へ")) GoToPlaza();
         GUI.enabled = true;
 
-        if (player.texture != null)
-            GUI.DrawTexture(new Rect(260, 20, width - 280, 260), player.texture, ScaleMode.ScaleToFit);
+        var small = new GUIStyle(GUI.skin.label) { fontSize = 14, alignment = TextAnchor.MiddleLeft };
+        GUI.Label(new Rect(14, 73, right - 24, 38), message, small);
+
+        var frame = new Rect(14, 112, right - 24, 214);
+        Fill(new Rect(frame.x - 4, frame.y - 4, frame.width + 8, frame.height + 8), Color.white, 12);
+        Fill(frame, player.texture != null ? Color.black : EmptyColor);
+        if (player.texture != null) GUI.DrawTexture(frame, player.texture, ScaleMode.ScaleToFit);
+
+        GUI.Label(new Rect(14, 328, 200, 22), "叫んだ言葉", small);
+        GUI.enabled = editing;
+        shout = PhoneTextField.Draw(new Rect(14, 350, right - 118, 38), "shout", shout, 50);
+        GUI.enabled = editing && audioPath != null && shout.Trim() != "" && serverUrl.Trim() != "";
+        if (GUI.Button(new Rect(right - 98, 350, 88, 38), "送信")) StartCoroutine(Send());
+        GUI.enabled = true;
+        if (editing && audioPath != null && serverUrl.Trim() == "") message = "接続先がありません。キャラを作り直してください";
+    }
+
+    // 右：キャラ（カメラに映る）の下に、技名と「はい／いいえ」
+    void RightGUI(float left, float right)
+    {
+        if (Icon(new Rect(right - 52, 8, 52, 52), helpIcon, !busy)) helpOpen = !helpOpen;
+        float width = right - left;
+        if (judging) Center(new Rect(left, 150, width, 60), "判定中" + new string('…', 1 + (int)(Time.time * 2f) % 3), null, 32);
+        if (result == null) return;
+
+        GUI.enabled = !helpOpen;
+        Panel(new Rect(left, 292, width, 104));
+        // フォントは声の特徴で変わる（対応表はバトル画面と同じ）。長い技名は、1行に入る大きさまで小さくする
+        var font = Resources.Load<Font>(BattleView.MoveFont(result.trait));
+        Center(new Rect(left + 6, 294, width - 12, 42), result.move_name, font, 32);
+        Center(new Rect(left, 334, width, 22), "こちらでよろしいですか？", null, 16);
+        if (GUI.Button(new Rect(left + 8, 358, width / 2 - 12, 34), "はい")) GoToPlaza();
+        if (GUI.Button(new Rect(left + width / 2 + 4, 358, width / 2 - 12, 34), "いいえ"))
+        {
+            ShoutPlayer.Stop();
+            playing = false;
+            result = null;
+            message = "セリフや声を変えて送り直すと、技名も変わります（今は前の技のままです）";
+        }
+        GUI.enabled = true;
+    }
+
+    // 「？」の説明
+    void HelpGUI(float width)
+    {
+        var area = new Rect(width - 232, 64, 220, 164);
+        Panel(area);
+        var rows = new[] { (cameraIcon, "を押して撮影"), (micIcon, "を押して録音"), (headphonesIcon, "を押して視聴") };
+        for (int i = 0; i < rows.Length; i++)
+        {
+            float y = area.y + 8 + i * 50;
+            if (rows[i].Item1 != null) GUI.DrawTexture(new Rect(area.x + 12, y, 44, 44), rows[i].Item1);
+            GUI.Label(new Rect(area.x + 68, y + 8, 146, 30), rows[i].Item2);
+        }
+    }
+
+    static GUISkin MakeSkin()
+    {
+        var made = Instantiate(GUI.skin);
+        var button = made.button;
+        button.border = new RectOffset(10, 10, 10, 10);
+        made.label.normal.textColor = made.label.hover.textColor = TextColor;
+        var field = made.textField; // 入力欄も白くする
+        field.border = new RectOffset(10, 10, 10, 10);
+        field.padding = new RectOffset(10, 10, 4, 4);
+        field.alignment = TextAnchor.MiddleLeft;
+        foreach (var state in new[] { field.normal, field.hover, field.focused, field.active, field.onNormal, field.onHover, field.onFocused, field.onActive })
+        {
+            Set(state, Color.white);
+            state.textColor = TextColor;
+        }
+        made.settings.cursorColor = TextColor;
+        Set(button.normal, ButtonColor);
+        Set(button.focused, ButtonColor);
+        Set(button.hover, ButtonHover);
+        Set(button.active, ButtonPressed);
+        return made;
+
+        static void Set(GUIStyleState state, Color color)
+        {
+            state.background = Rounded(color);
+            state.scaledBackgrounds = new Texture2D[0];
+            state.textColor = ButtonText;
+        }
+    }
+
+    // 角の丸い1色の画像
+    static Texture2D Rounded(Color color)
+    {
+        const int Size = 32;
+        const float Radius = 10f;
+        var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+        for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+            {
+                float dx = Mathf.Max(Radius - x - 0.5f, x + 0.5f - (Size - Radius), 0f);
+                float dy = Mathf.Max(Radius - y - 0.5f, y + 0.5f - (Size - Radius), 0f);
+                color.a = Mathf.Clamp01(Radius - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
+                texture.SetPixel(x, y, color);
+            }
+        texture.Apply();
+        return texture;
+    }
+
+    static void Fill(Rect area, Color color, float radius = 8f) =>
+        GUI.DrawTexture(area, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, color, 0, radius);
+
+    static Rect Inset(Rect area, float by) => new Rect(area.x + by, area.y + by, area.width - by * 2, area.height - by * 2);
+
+    // 黄色いパネル。輪の飾りは、パネルの中だけに見せる
+    void Panel(Rect area)
+    {
+        Fill(area, PanelEdge, 18);
+        Fill(Inset(area, 1.5f), PanelRim, 17);
+        var inside = Inset(area, 5f);
+        Fill(inside, PanelColor, 14);
+        if (ring == null) return;
+        GUI.BeginGroup(inside);
+        GUI.DrawTexture(new Rect(inside.width - 105, -55, 130, 130), ring);
+        GUI.DrawTexture(new Rect(-45, inside.height - 85, 120, 120), ring);
+        GUI.EndGroup();
+    }
+
+    // 丸いアイコンのボタン。押せない時は薄くする
+    static bool Icon(Rect area, Texture2D icon, bool enabled)
+    {
+        GUI.enabled = enabled;
+        bool pressed = GUI.Button(area, GUIContent.none, GUIStyle.none);
+        GUI.enabled = true;
+        GUI.color = new Color(1, 1, 1, enabled ? 1f : 0.35f);
+        if (icon != null) GUI.DrawTexture(area, icon);
+        GUI.color = Color.white;
+        return pressed;
+    }
+
+    // 真ん中に1行で書く。入りきらなければ文字を小さくする
+    static void Center(Rect area, string text, Font font, int size)
+    {
+        var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Overflow, fontSize = size };
+        if (font != null) style.font = font;
+        float needed = style.CalcSize(new GUIContent(text)).x;
+        if (needed > area.width) style.fontSize = Mathf.Max(10, (int)(size * area.width / needed));
+        GUI.Label(area, text, style);
+    }
+
+    void GoToPlaza()
+    {
+        ShoutPlayer.Stop();
+        if (Application.CanStreamedLevelBeLoaded("Forest")) SceneFade.Load("Forest");
+    }
+
+    void PlayCharacter()
+    {
+        if (character == null) return;
+        character.userId = UserSession.UserId;
+        playing = true;
+        ShoutPlayer.Play(UserSession.UserId, () => playing = false);
     }
 
     void Record()
@@ -94,7 +362,7 @@ public class RecordingScreen : MonoBehaviour
         audioPath = null; // 前の声は新しい動きに使わない
         voice = null;
         player.url = path;
-        message = "「声を入れる」を押すと動画が流れます。合わせて叫んでください";
+        message = "マイクを押すと動画が流れます。合わせて叫んでください";
     }
 
     IEnumerator Prepare()
@@ -143,7 +411,7 @@ public class RecordingScreen : MonoBehaviour
         voice.SetData(mono, 0);
         audioPath = Path.Combine(Application.temporaryCachePath, "audio.wav");
         WriteWav(audioPath, mono, mic.frequency);
-        message = $"録れました（{count / (float)mic.frequency:F1} 秒）。「聞き直す」で確認できます";
+        message = $"録れました（{count / (float)mic.frequency:F1} 秒）。ヘッドホンを押すと聞き直せます";
     }
 
     IEnumerator Preview()
@@ -166,6 +434,7 @@ public class RecordingScreen : MonoBehaviour
         var userId = UserSession.UserId;
         if (userId == "") { message = "先にキャラを作ってください"; busy = false; yield break; }
 
+        judging = true;
         message = "送信中…（判定に少し時間がかかります）";
         var form = new WWWForm();
         form.AddBinaryData("video", File.ReadAllBytes(videoPath), "video.mp4", "video/mp4");
@@ -173,11 +442,13 @@ public class RecordingScreen : MonoBehaviour
         form.AddField("text", shout.Trim());
         using var upload = UnityWebRequest.Post(url + "/media/" + userId, form);
         yield return Request(upload);
+        judging = false;
         if (upload.result != UnityWebRequest.Result.Success)
         {
             Fail(upload);
             // サーバーの DB が作り直されていたら、キャラを作り直す
-            if (upload.responseCode == 404)
+            // ngrok が止まっている時も 404 になるので、サーバーが「いない」と返した時だけ
+            if (upload.responseCode == 404 && (upload.downloadHandler?.text ?? "").Contains("user not found"))
             {
                 UserSession.ClearUserId();
                 if (Application.CanStreamedLevelBeLoaded("CharacterMake")) SceneFade.Load("CharacterMake");
@@ -187,6 +458,19 @@ public class RecordingScreen : MonoBehaviour
         message = "送信できました！";
         sent = true;
         busy = false;
+        result = ParseResult(upload.downloadHandler.text);
+        PlayCharacter();
+    }
+
+    // サーバーの返事から技名を取り出す。無ければ、その代わりの言葉を出す
+    static SendResult ParseResult(string json)
+    {
+        SendResult parsed = null;
+        try { parsed = JsonUtility.FromJson<SendResult>(json); }
+        catch (ArgumentException) { }
+        parsed ??= new SendResult();
+        if (string.IsNullOrEmpty(parsed.move_name)) parsed.move_name = "技名はバトルでのお楽しみ";
+        return parsed;
     }
 
     static UnityWebRequestAsyncOperation Request(UnityWebRequest request)
