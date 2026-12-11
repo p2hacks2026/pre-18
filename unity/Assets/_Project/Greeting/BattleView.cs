@@ -43,6 +43,9 @@ public class BattleView : MonoBehaviour
         bool dark = director.Black > 0f;
         bool result = director.Step == 4;
         title.fontSize = dark ? 160 : 44;
+        // 技名だけ、声の特徴に合わせたフォントにする
+        var font = director.Shouting == null ? null : Resources.Load<Font>(MoveFont(director.Shouting.trait));
+        if (font != null) { title.font = font; title.fontStyle = FontStyle.Normal; }
         var titleRect = dark ? new Rect(0, 100, width, 200) : new Rect(0, result ? 10 : 310, width, 70);
         GUI.Label(titleRect, director.Title, title);
         GUI.Label(new Rect(20, 15, 300, 40), director.Caption, new GUIStyle(GUI.skin.label) { fontSize = 26 });
@@ -64,6 +67,16 @@ public class BattleView : MonoBehaviour
         if (director.HasNext && GUI.Button(new Rect(20, 15, 150, 45), "次へ")) director.Next();
         else if (!director.HasNext && director.CanClose && GUI.Button(new Rect(20, 15, 150, 45), "とじる")) director.Close();
     }
+
+    // CLAUDE.md の対応表。trait が無い・知らない値は normal（Potta One）
+    public static string MoveFont(string trait) => "Fonts/" + (trait switch
+    {
+        "loud" => "DelaGothicOne",
+        "quiet" => "HachiMaruPop",
+        "high" => "MochiyPopOne",
+        "low" => "ReggaeOne",
+        _ => "PottaOne",
+    }) + "-Regular";
 
     // レベルとランクは、ここ（対戦結果）で初めて見せる
     void Score(Rect area, BattleData.Fighter f)
