@@ -31,6 +31,17 @@ def _db(x: np.ndarray) -> np.ndarray:
     return 20.0 * np.log10(np.maximum(x, 1e-10))
 
 
+def _a_weighted_db(frames: np.ndarray, sr: int) -> np.ndarray:
+    """コマごとの A特性の音量（dB）。コマどうしを比べるためだけに使う。"""
+    n = frames.shape[1]
+    f2 = np.fft.rfftfreq(n, 1.0 / sr) ** 2
+    weight = (12194.0**2 * f2**2) / (
+        (f2 + 20.6**2) * np.sqrt((f2 + 107.7**2) * (f2 + 737.9**2)) * (f2 + 12194.0**2)
+    )
+    mag = np.abs(np.fft.rfft(frames * np.hanning(n), axis=1)) * weight
+    return _db(np.sqrt(np.mean(mag**2, axis=1)))
+
+
 def _frame_pitch(frame: np.ndarray, sr: int) -> tuple[float, float]:
     """1コマの声の高さ（Hz）と周期性（0〜1）。正規化自己相関で求める。"""
     x = frame - frame.mean()
@@ -86,7 +97,7 @@ def extract(audio_path: str, gender: str) -> dict:
       duration_sec     叫んでいる時間（音が出ているコマの合計）
       loudness_db      叫んでいる間の平均音量（dBFS。0 が最大）
       peak_db          一番大きい瞬間の音量（dBFS）
-      pitch_hz         声の高さの中央値（声が出ていなければ None）
+      pitch_hz         声の高さの中央値（ささやきなど、わからなければ None）
       pitch_st         普段の声（性別ごとの基準）から何半音高いか
       pitch_range_st   抑揚の大きさ（声の高さの 10%〜90% の幅、半音）
       voiced_ratio     叫んでいる時間のうち、はっきり声が出ていた割合
@@ -100,7 +111,8 @@ def extract(audio_path: str, gender: str) -> dict:
     frames = _frames(y, frame_len, hop)
 
     rms_db = _db(np.sqrt(np.mean(frames**2, axis=1)))
-    active = (rms_db > C.SILENCE_DB) & (rms_db > rms_db.max() - C.ACTIVE_FROM_PEAK_DB)
+    a_db = _a_weighted_db(frames, sr)
+    active = (rms_db > C.SILENCE_DB) & (a_db > a_db.max() - C.ACTIVE_FROM_PEAK_DB)
 
     result = {
         "total_sec": len(y) / sr,
@@ -122,16 +134,19 @@ def extract(audio_path: str, gender: str) -> dict:
 
     # 声の高さ
     pitches = []
+    voiced = 0
     periodicities = []
     for f in act:
         hz, periodicity = _frame_pitch(f, sr)
         periodicities.append(max(periodicity, 0.0))
         if periodicity >= C.VOICED_THRESHOLD and np.isfinite(hz):
-            pitches.append(hz)
-    result["voiced_ratio"] = len(pitches) / len(act)
+            voiced += 1
+            if hz < C.HIGH_PITCH_HZ or periodicity >= C.HIGH_PITCH_THRESHOLD:
+                pitches.append(hz)
+    result["voiced_ratio"] = voiced / len(act)
     # 声の澄み具合：声が周期的（倍音が整っている）ほど 1 に近く、息漏れ・ささやき・ノイズほど 0 に近い
     result["clarity"] = float(np.mean(periodicities))
-    if pitches:
+    if len(pitches) >= C.PITCH_MIN_RATIO * len(act) and pitches:
         pitches = _fix_octave_jumps(np.array(pitches))
         base = C.GENDER_BASE_HZ.get(gender, C.GENDER_BASE_HZ["other"])
         st = 12.0 * np.log2(pitches / base)

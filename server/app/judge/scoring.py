@@ -39,6 +39,8 @@ def scores(feat: dict, text: dict, mot: dict | None = None) -> dict:
 def level(s: dict) -> tuple[int, float]:
     """(レベル, 合計点 0〜1)。"""
     total = sum(w * s[k] for k, w in C.LEVEL_WEIGHTS.items()) / sum(C.LEVEL_WEIGHTS.values())
+    lo, hi = C.LEVEL_VOICE_RANGE
+    total = min(max((total - lo) / (hi - lo), 0.0), 1.0)
     if s.get("motion") is not None:
         total = (1 - C.LEVEL_MOTION_SHARE) * total + C.LEVEL_MOTION_SHARE * s["motion"]
     total *= s["voice"]  # 声が入っていなければ、音が大きくても動きが激しくても点を付けない
