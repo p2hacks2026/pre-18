@@ -13,7 +13,7 @@ PlayerSettings:
   useOnDemandResources: 0
   accelerometerFrequency: 60
   companyName: DefaultCompany
-  productName: unity
+  productName: XCLA!M
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
   m_SplashScreenBackgroundColor: {r: 0.13725491, g: 0.12156863, b: 0.1254902, a: 1}
@@ -301,7 +301,14 @@ PlayerSettings:
   AndroidAppBundleSizeToValidate: 150
   AndroidReportGooglePlayAppDependencies: 1
   androidSymbolsSizeThreshold: 800
-  m_BuildTargetIcons: []
+  m_BuildTargetIcons:
+  - m_BuildTarget: 
+    m_Icons:
+    - serializedVersion: 2
+      m_Icon: {fileID: 2800000, guid: 035112f338d6c9841b9ffac42b803190, type: 3}
+      m_Width: 128
+      m_Height: 128
+      m_Kind: 0
   m_BuildTargetPlatformIcons:
   - m_BuildTarget: iPhone
     m_Icons:
@@ -535,9 +542,9 @@ PlayerSettings:
   enableInternalProfiler: 0
   logObjCUncaughtExceptions: 1
   enableCrashReportAPI: 0
-  cameraUsageDescription: 
-  locationUsageDescription: 
-  microphoneUsageDescription: 
+  cameraUsageDescription: "\u53EB\u3076\u3068\u304D\u306E\u52D5\u304D\u3092\u64AE\u5F71\u3059\u308B\u305F\u3081\u306B\u4F7F\u3044\u307E\u3059"
+  locationUsageDescription: "\u8FD1\u304F\u306E\u4EBA\u3068\u306E\u3059\u308C\u3061\u304C\u3044\u3092\u5224\u5B9A\u3059\u308B\u305F\u3081\u306B\u4F7F\u3044\u307E\u3059\uFF08\u30A2\u30D7\u30EA\u3092\u958B\u3044\u3066\u3044\u308B\u9593\u3060\u3051\uFF09"
+  microphoneUsageDescription: "\u53EB\u3073\u58F0\u3092\u9332\u97F3\u3059\u308B\u305F\u3081\u306B\u4F7F\u3044\u307E\u3059"
   bluetoothUsageDescription: 
   macOSTargetOSVersion: 12.0
   switchNMETAOverride: 
