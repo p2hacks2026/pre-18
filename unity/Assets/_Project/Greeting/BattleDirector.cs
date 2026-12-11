@@ -55,6 +55,14 @@ public class BattleDirector : MonoBehaviour
         Passing.PassingSender.OnPassed += Enqueue;
     }
 
+    // ログなどから、選んだ相手と順に戦う（イハ）。すれちがいのお知らせは出さずにすぐ移る
+    public static void Open(string[] userIds)
+    {
+        foreach (var id in userIds) pending.Enqueue(id);
+        returnScene = SceneManager.GetActiveScene().name;
+        SceneManager.LoadScene(SceneName);
+    }
+
     static void Enqueue(string[] userIds)
     {
         foreach (var id in userIds) pending.Enqueue(id);
@@ -66,7 +74,7 @@ public class BattleDirector : MonoBehaviour
             return;
         }
         returnScene = active;
-        SceneManager.LoadScene(SceneName);
+        BattleNotice.Show(() => SceneManager.LoadScene(SceneName)); // お知らせを出してから移る（イハ）
     }
 
     void Start()

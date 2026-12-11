@@ -78,6 +78,7 @@
 | `POST /location` | けんじ | `user_id`, `lat`, `lng`, `timestamp`(Unix 秒) | `{user_ids: [...]}` 新しくすれちがった相手（無ければ `[]`） |
 | `GET /passings/{user_id}` | けんじ | – | `{passings: [{user_id, name, count, last_date}]}` |
 | `GET /battles/{user_id}/{other_id}` | けんじ | – | 最新の対戦（下の形式）。無ければ 404 |
+| `POST /battles/{user_id}/{other_id}` | けんじ | – | 再戦。どちらかが撮り直していれば決め直し、最新の対戦（`GET` と同じ形式）を返す。すれちがっていなければ 404 |
 | `POST /debug/pass` | けんじ | `user_id`, `other_id`(省略でランダム) | `{other_id, created}` |
 | `POST /debug/reset-today` | けんじ | `user_id`(省略で全員) | `{deleted}` |
 
@@ -110,7 +111,7 @@
 | `long` / `short` / `normal` | 長い声 / 短い声 / ふつう | Potta One |
 
 - `trait` が無い、または知らない値のときは `normal` と同じにする。
-- 勝敗は**サーバーで1回だけ**決めて保存し、2人に同じ結果を返す。後で撮り直しても変わらない。
+- 勝敗は**サーバーで**決めて保存し、2人に同じ結果を返す。**撮り直すまでは変わらない**。再戦（`POST /battles`）の時に、どちらかが撮り直していれば決め直す。
 - `/debug/pass` も同じ対戦処理を通す。
 
 ### 点数（初期値。担当者が調整する）
@@ -153,6 +154,9 @@
 - `ShoutCharacter`（らいと）：叫ばせたいキャラ（Humanoid・Tポーズ・+Z 向き）に付けるコンポーネント。`userId` を入れると、`ShoutPlayer.Play` でそのキャラが動く（付けていないと声だけ）。
 - `ShoutCharacter.SetFace(Face face)`（らいと）：`GET /users` の `avatar` を渡すと、顔がその内容になる。
 - `Passing.PassingSender.OnPassed`（けんじ）：`static event Action<string[]>`。新しくすれちがった相手の user_id が届くと呼ばれる。バトル演出（らいと）はこれを購読する。`PassingSender` はアプリ起動時に自動で動くので、シーンに置かなくてよい。
+- `BattleDirector.Open(string[] userIds)`（らいと）：その相手と順に対戦演出を見せる。終わると元のシーンに戻る。広場の円形メニューの「ログ」（イハ `UI/BattleMenu.cs`）が再戦の後に呼ぶ。
+- すれちがった時は、`BattleNotice.Show(Action then)`（イハ `UI/BattleNotice.cs`）で「乱入者あらわる！」の演出（約2秒）を出してから演出に移る。
+- 広場のボタンは、左上の円形メニュー（イハ）にまとめる。項目・色・配置は `BattleMenu.cs` の【変更ポイント】で変える。
 - キャラモデル（るか）：FBX、Humanoid 骨格、Tポーズ、1単位=1m。
 
 ## Git ルール
