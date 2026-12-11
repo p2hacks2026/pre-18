@@ -35,8 +35,8 @@
 | けんじ | すれちがい：位置取得と送信 `Passing/` | サーバー土台・DB・ファイル保存 `core/`<br>ユーザー登録API `routers/users.py`<br>すれちがい照合・1日1回の判定・デモ用デバッグAPI `routers/passing.py`<br>勝敗の計算と保存・対戦API `routers/battles.py`<br>発表当日のサーバー環境 | – |
 | イハ | Unity土台（バージョン、フォルダ、Git設定、シーン構成、画面遷移）・通信の共通部分 `Common/`<br>キャラメイク画面（名前・性別・色の選択を含む） `CharacterMake/`<br>全体UI・すれちがい回数画面・デモ用ボタン・対戦結果の表示部品（らいとが `Greeting` シーンに置く） `UI/` | – （通信の形はけんじと合わせる） | – |
 | らいと | 録画・アフレコ・叫んだ言葉のテキスト入力・プレビュー・撮り直し・アップロード `Recording/`<br>キャラにモーションを当てて声と再生する `ShoutPlayer` `Motion/`<br>すれちがい時のバトル演出（進行・カメラ・タイミング） `Greeting/`<br>広場：すれちがった人の配置、画面内の人だけ叫ばせる制御 `Plaza/` | 動画・音声の受け取りAPI `routers/media.py`<br>姿勢推定→アニメ用データ `media/` | – |
-| まっちゃん | – | 判定基準の作成・音声解析（音量・声の高さ・声質などの数値）・レベル・技名・気合度・エフェクトの種類・戦いのキロク `judge/` | – |
-| るか | バトルのエフェクト3種（弾・ビーム・衝撃波）と文字の見た目 `Art/` | – | Blender キャラ（Humanoid 骨格・着せ替えパーツ）`blender/`<br>**最初に仮モデル1体**<br>広場の3D素材 `Art/` |
+| まっちゃん | – | 判定基準の作成・音声解析（音量・声の高さ・声質などの数値）・レベル・技名・気合度・エフェクトの種類・声の特徴（技名のフォント用）・戦いのキロク `judge/` | – |
+| るか | バトルのエフェクト3種（弾・ビーム・衝撃波）と文字の見た目（技名のフォントを含む） `Art/` | – | Blender キャラ（Humanoid 骨格・着せ替えパーツ）`blender/`<br>**最初に仮モデル1体**<br>広場の3D素材 `Art/` |
 
 フォルダはフロントなら `unity/Assets/_Project/` 以下、バックなら `server/app/` 以下。
 
@@ -87,11 +87,22 @@
 ### 対戦結果（`GET /battles` が返す JSON）
 ```json
 {"status": "ready", "winner_id": "...", "story": "戦いのキロク",
- "me":       {"user_id": "...", "name": "...", "move_name": "...", "effect": "beam", "level": 62, "rank": "B", "spirit": 18, "luck": 4, "total": 84},
- "opponent": {"user_id": "...", "name": "...", "move_name": "...", "effect": "wave", "level": 71, "rank": "A", "spirit": 6, "luck": -3, "total": 74}}
+ "me":       {"user_id": "...", "name": "...", "move_name": "...", "effect": "beam", "trait": "loud", "level": 62, "rank": "B", "spirit": 18, "luck": 4, "total": 84},
+ "opponent": {"user_id": "...", "name": "...", "move_name": "...", "effect": "wave", "trait": "normal", "level": 71, "rank": "A", "spirit": 6, "luck": -3, "total": 74}}
 ```
 - `status` が `pending` の間は、AI の文章を作成中（`story` は空）。少し待って取り直す。
 - `effect` は `bullet`（弾）/ `beam`（ビーム）/ `wave`（衝撃波）。
+- `trait` は一番目立つ声の特徴。**技名のフォント**を決める（文字の動きは付けない）。フォントは Google Fonts の無料のもので、るかが `Art/` に入れる。
+
+| `trait` | 声の特徴 | フォント |
+|---|---|---|
+| `loud` | 大声 | Dela Gothic One |
+| `quiet` | 小さい声 | Hachi Maru Pop |
+| `high` | 高い声 | Mochiy Pop One |
+| `low` | 低い声 | Reggae One |
+| `long` / `short` / `normal` | 長い声 / 短い声 / ふつう | Potta One |
+
+- `trait` が無い、または知らない値のときは `normal` と同じにする。
 - 勝敗は**サーバーで1回だけ**決めて保存し、2人に同じ結果を返す。後で撮り直しても変わらない。
 - `/debug/pass` も同じ対戦処理を通す。
 
@@ -106,12 +117,12 @@
 - 骨格（るか）への対応は Unity 側だけで調整する。Humanoid のボーン名で足りない・座標系が合わない場合は、るかが PR にコメントする。
 
 ### サーバー内部の関数
-- まっちゃん → らいとが呼ぶ：`judge.evaluate(audio_path: str, text: str, gender: str, motion_path: str | None) -> {"level": int, "move_name": str, "spirit": int, "effect": str}`
+- まっちゃん → らいとが呼ぶ：`judge.evaluate(audio_path: str, text: str, gender: str, motion_path: str | None) -> {"level": int, "move_name": str, "spirit": int, "effect": str, "trait": str}`
   - `level` は **1〜100**、`spirit`（気合度）は 0〜20。`motion_path` は姿勢推定に失敗した時 `None`。
   - `POST /media` は**姿勢推定 → 判定**の順で呼び、結果をけんじの DB 関数でユーザーに保存する。
 - まっちゃん → けんじが呼ぶ：`judge.write_story(winner: dict, loser: dict) -> str`（dict は `move_name`, `text`, `color`）
 - けんじ → らいとが呼ぶ（`app/core/`）：
-  - `db.save_judge_result(user_id: str, level: int, move_name: str, spirit: int, effect: str) -> bool`（ユーザーがいなければ `False`）
+  - `db.save_judge_result(user_id: str, level: int, move_name: str, spirit: int, effect: str, trait: str = "normal") -> bool`（ユーザーがいなければ `False`）
   - `db.get_user(user_id: str) -> dict | None`（`gender` もここから取れる）
   - `await storage.save_upload(user_id: str, filename: str, upload: UploadFile) -> Path`
   - `storage.file_url(user_id: str, filename: str) -> str`（例：`/files/<user_id>/video.mp4`）
