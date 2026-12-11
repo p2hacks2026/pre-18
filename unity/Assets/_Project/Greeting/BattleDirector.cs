@@ -41,7 +41,7 @@ public class BattleDirector : MonoBehaviour
     ShoutCharacter left, right;
     Vector3 cameraPosition, cameraTarget, cameraBase;
     float shake;                    // カメラの揺れの大きさ
-    readonly List<BattleEffect> effects = new List<BattleEffect>();
+    readonly List<SkillEffect> effects = new List<SkillEffect>();
     string otherId;                 // 今見せている相手（すれちがいで届いた時だけ）
     Color leftColor, rightColor;    // 本人が登録時に選んだ色
 
@@ -261,9 +261,9 @@ public class BattleDirector : MonoBehaviour
         }
     }
 
-    BattleEffect NewEffect(string kind, Color color)
+    SkillEffect NewEffect(string kind, Color color)
     {
-        var effect = new BattleEffect(kind, effectMaterial, color);
+        var effect = new SkillEffect(kind, effectMaterial, color);
         effects.Add(effect);
         return effect;
     }
