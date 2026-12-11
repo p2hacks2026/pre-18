@@ -42,6 +42,15 @@ namespace Bgm
             _ => null,                      // Recording など（録音に BGM が入らないように止める）
         };
 
+        // 【変更ポイント】曲ごとの音量（0〜1）。書いていない曲は Volume
+        static float VolumeFor(string clip) => clip switch
+        {
+            "bgm_battle" => 0.25f, // バトル：叫び声を聞かせたいので小さめ
+            "bgm_win" => 0.25f,    // 勝ち
+            "bgm_lose" => 0.25f,   // 負け
+            _ => Volume,
+        };
+
         void Awake()
         {
             source = gameObject.AddComponent<AudioSource>();
@@ -95,6 +104,7 @@ namespace Bgm
             if (source.isPlaying && source.clip != null && source.clip.name == name) return; // 同じ曲なら続ける
             source.clip = Resources.Load<AudioClip>(name);
             if (source.clip == null) { Debug.LogWarning($"[Bgm] 曲が見つからない：{name}"); return; }
+            source.volume = VolumeFor(name);
             source.Play();
         }
     }
