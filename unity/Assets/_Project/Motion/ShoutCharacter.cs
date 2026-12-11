@@ -88,12 +88,21 @@ public class ShoutCharacter : MonoBehaviour
         };
     }
 
-    // 体だけ本人の色に塗る（目・眉・口は元の色のまま）
+    // 服（胴体と両うで）だけ本人の色に塗る。頭・手・足は全員同じ肌色。目・眉・口・髪は元のまま
+    static readonly Color Skin = new Color(1f, 0.82f, 0.67f);
+    static readonly string[] ClothesParts = { "Feets.005", "Feets.009", "Feets.010" }; // モデル（PlazaCharacter）の胴体・右うで・左うで
+
     public void Tint(Color color)
     {
-        foreach (var r in GetComponentsInChildren<Renderer>())
+        var renderers = GetComponentsInChildren<Renderer>();
+        bool hasClothes = Array.Exists(renderers, r => Array.IndexOf(ClothesParts, r.name) >= 0);
+        foreach (var r in renderers)
             foreach (var m in r.materials)
-                if (!m.name.StartsWith("eye") && !m.name.StartsWith("brow") && !m.name.StartsWith("mouth")) m.color = color;
+            {
+                if (m.name.StartsWith("eye") || m.name.StartsWith("brow") || m.name.StartsWith("mouth")) continue;
+                if (!hasClothes) m.color = color; // 部品の名前が違うモデルは、今までどおり全身を塗る
+                else if (!m.name.StartsWith("hair")) m.color = Array.IndexOf(ClothesParts, r.name) >= 0 ? color : Skin;
+            }
     }
 
     // 顔：パーツの画像と位置を、本人が登録した内容にする

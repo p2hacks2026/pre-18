@@ -60,6 +60,9 @@ public class PlayerController : MonoBehaviour
     float dashTimer;
     bool dashing;
 
+    /// <summary>見た目のモデルを差し替えた時に、歩く・走るの動きを渡す先を変える（PlazaCrowd が呼ぶ）。</summary>
+    public void UseAnimator(Animator a) => animator = a;
+
     void Awake()
     {
         cc = GetComponent<CharacterController>();
