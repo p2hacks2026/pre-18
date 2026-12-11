@@ -35,13 +35,19 @@ public class CharacterMakeScreen : MonoBehaviour
             message = "読み込み中…";
             using var user = Get($"/users/{id}");
             yield return user.SendWebRequest();
-            // 404 はサーバーにいない（DB を作り直した等）ので、登録し直す。通信できないだけなら先へ進む
-            if (user.responseCode != 404) { yield return Proceed(id); yield break; }
+            // サーバー（FastAPI）が「user not found」と返した時だけ、いない（DB を作り直した等）として登録し直す。
+            // ngrok やサーバーが止まっている時も 404 が返るが、それは通信できないだけなので ID は消さずに先へ進む
+            if (!UserMissing(user)) { yield return Proceed(id); yield break; }
             UserSession.ClearUserId();
             message = "";
         }
         busy = false;
     }
+
+    // FastAPI の GET /users/{id} が「ユーザーがいない」と返したか（本文が {"detail":"user not found"}）
+    static bool UserMissing(UnityWebRequest request) =>
+        request.responseCode == 404 && request.downloadHandler != null
+        && (request.downloadHandler.text ?? "").Contains("\"user not found\"");
 
     // 叫びが未登録なら録画、登録済みなら広場
     IEnumerator Proceed(string id)
