@@ -154,8 +154,8 @@ public class BattleDirector : MonoBehaviour
             right = Spawn(Spread, 225f);
             cameraBase = Camera.main.transform.position;
         }
-        Tint(left, leftColor);
-        Tint(right, rightColor);
+        left.Tint(leftColor);
+        right.Tint(rightColor);
 
         // 遭遇：暗転して「！」
         Wide();
@@ -327,14 +327,6 @@ public class BattleDirector : MonoBehaviour
 
     ShoutCharacter Spawn(float x, float yaw) =>
         Instantiate(model, new Vector3(x, 0, 0), Quaternion.Euler(0, yaw, 0)).AddComponent<ShoutCharacter>();
-
-    // 体だけ塗る（目・眉・口は元の色のまま）
-    static void Tint(ShoutCharacter character, Color color)
-    {
-        foreach (var r in character.GetComponentsInChildren<Renderer>())
-            foreach (var m in r.materials)
-                if (!m.name.StartsWith("eye") && !m.name.StartsWith("brow") && !m.name.StartsWith("mouth")) m.color = color;
-    }
 
     void Wide() { cameraPosition = new Vector3(0, 1.5f, -5f); cameraTarget = new Vector3(0, 1.1f, 0); }
     // 勝者は、下の「戦いのキロク」に脚が隠れないように、引いて画面の上寄りに映す
