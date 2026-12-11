@@ -61,7 +61,7 @@ public class RecordingScreen : MonoBehaviour
         if (GUILayout.Button("聞き直す", GUILayout.Height(50))) StartCoroutine(Preview());
         GUI.enabled = !busy;
         GUILayout.Label("叫んだ言葉");
-        shout = GUILayout.TextField(shout, 50, GUILayout.Height(36));
+        shout = PhoneTextField.Draw("shout", shout, 50, 36);
         GUI.enabled = !busy && audioPath != null && shout.Trim() != "" && serverUrl.Trim() != "";
         if (GUILayout.Button("送信", GUILayout.Height(50))) StartCoroutine(Send());
         GUI.enabled = true;
@@ -72,7 +72,7 @@ public class RecordingScreen : MonoBehaviour
         GUI.Label(new Rect(260, 285, width - 280, 60), message);
         GUI.Label(new Rect(260, 350, 70, 30), "接続先");
         GUI.enabled = !busy;
-        serverUrl = GUI.TextField(new Rect(330, 350, width - 350, 30), serverUrl);
+        serverUrl = PhoneTextField.Draw(new Rect(330, 350, width - 350, 30), "url", serverUrl, 200);
         GUI.enabled = true;
 
         if (player.texture != null)
