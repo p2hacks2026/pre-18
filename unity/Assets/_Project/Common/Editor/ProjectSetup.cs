@@ -73,8 +73,9 @@ public static class ProjectSetup
             if (AssetDatabase.IsValidFolder(p) || File.Exists(p)) AssetDatabase.DeleteAsset(p);
 
         // Player Settings
-        PlayerSettings.companyName = "p2hacks2026";
-        PlayerSettings.productName = "pre-18";
+        // 会社名を変えると、エディタの保存データ（user_id・接続先）の置き場所が変わってリセットされるので、既定のままにする
+        PlayerSettings.companyName = "DefaultCompany";
+        PlayerSettings.productName = "XCLA!M";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.p2hacks2026.pre18");
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.p2hacks2026.pre18");
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
