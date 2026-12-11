@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Networking;
+using UnityEngine.SceneManagement;
 #if UNITY_ANDROID
 using UnityEngine.Android;
 #endif
@@ -14,8 +16,15 @@ namespace Passing
     /// </summary>
     public class PassingSender : MonoBehaviour
     {
-        /// <summary>新しくすれちがった相手の user_id が届いたら呼ばれる。あいさつ演出（らいと）はこれを購読する。</summary>
+        /// <summary>
+        /// 新しくすれちがった相手の user_id が届いたら呼ばれる。あいさつ演出（らいと）はこれを購読する。
+        /// 録画・キャラメイク画面にいる間は呼ばずに溜めておき、その画面を出た時にまとめて呼ぶ。
+        /// </summary>
         public static event Action<string[]> OnPassed;
+
+        // 【変更ポイント】バトルに割り込まれたくない画面（作業中の動画や入力が消えるため）
+        static readonly HashSet<string> HoldScenes = new HashSet<string> { "Recording", "CharacterMake" };
+        static readonly List<string> held = new List<string>(); // 溜めている相手の user_id
 
         // サーバーは 120 秒送らない人を照合から外すので、それより十分短くする
         const float IntervalSec = 30f;
@@ -29,6 +38,18 @@ namespace Passing
             var go = new GameObject(nameof(PassingSender));
             DontDestroyOnLoad(go);
             go.AddComponent<PassingSender>();
+        }
+
+        void Awake() => SceneManager.sceneLoaded += OnSceneLoaded;
+        void OnDestroy() => SceneManager.sceneLoaded -= OnSceneLoaded;
+
+        // 割り込まれたくない画面を出たら、溜めていた分を知らせる
+        void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (mode == LoadSceneMode.Additive || HoldScenes.Contains(scene.name) || held.Count == 0) return;
+            var ids = held.ToArray();
+            held.Clear();
+            OnPassed?.Invoke(ids);
         }
 
         IEnumerator Start()
@@ -73,6 +94,7 @@ namespace Passing
             var ids = JsonUtility.FromJson<LocationResponse>(req.downloadHandler.text).user_ids;
             if (ids.Length == 0) yield break;
             Debug.Log($"[Passing] すれちがい：{string.Join(", ", ids)}");
+            if (HoldScenes.Contains(SceneManager.GetActiveScene().name)) { held.AddRange(ids); yield break; }
             OnPassed?.Invoke(ids);
         }
     }
