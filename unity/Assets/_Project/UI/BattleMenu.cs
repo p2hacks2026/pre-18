@@ -198,7 +198,7 @@ public class BattleMenu : MonoBehaviour
     // その名前のシーンへ移る（Build Settings に入っていなければ何もしない）
     void Go(string scene)
     {
-        if (Application.CanStreamedLevelBeLoaded(scene)) SceneManager.LoadScene(scene);
+        if (Application.CanStreamedLevelBeLoaded(scene)) SceneFade.Load(scene);
         else notice = $"{scene} の画面がありません";
     }
 

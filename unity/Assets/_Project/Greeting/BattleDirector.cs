@@ -60,7 +60,7 @@ public class BattleDirector : MonoBehaviour
     {
         foreach (var id in userIds) pending.Enqueue(id);
         returnScene = SceneManager.GetActiveScene().name;
-        SceneManager.LoadScene(SceneName);
+        SceneFade.Load(SceneName, keepDark: true); // 暗いまま移り、バトルの準備ができたら開く（イハ）
     }
 
     static void Enqueue(string[] userIds)
@@ -74,7 +74,7 @@ public class BattleDirector : MonoBehaviour
             return;
         }
         returnScene = active;
-        BattleNotice.Show(() => SceneManager.LoadScene(SceneName)); // お知らせを出してから移る（イハ）
+        BattleNotice.Show(() => SceneFade.Load(SceneName, keepDark: true)); // お知らせを出してから、暗いまま移る（イハ）
     }
 
     void Start()
@@ -100,11 +100,12 @@ public class BattleDirector : MonoBehaviour
     {
         var scene = returnScene;
         returnScene = null;
-        SceneManager.LoadScene(scene);
+        SceneFade.Load(scene);
     }
 
     IEnumerator Show()
     {
+        if (left != null) yield return SceneFade.Conceal(); // 「次へ」「もう一度」の時も、暗転をはさむ（イハ）
         Finished = false;
         Step = 0;
         Battle = null;
@@ -122,7 +123,6 @@ public class BattleDirector : MonoBehaviour
         }
 
         Black = 1f;
-        Title = "！";
         var url = $"{UserSession.ServerUrl}/battles/{myId}/{other}";
         for (int i = 0; i < 10; i++) // 戦いのキロクを作成中（pending）なら、少し待って取り直す
         {
@@ -144,6 +144,7 @@ public class BattleDirector : MonoBehaviour
     void Fail(string message)
     {
         Black = 0f;
+        StartCoroutine(SceneFade.Reveal()); // 暗いままにしない（イハ）
         Title = message;
         Finished = true;
     }
@@ -152,7 +153,6 @@ public class BattleDirector : MonoBehaviour
     {
         Battle = battle;
         Black = 1f;
-        Title = "！";
         leftColor = LeftColor;
         rightColor = RightColor;
         Face leftFace = null, rightFace = null; // 取れない時は、モデルの顔のまま
@@ -169,14 +169,12 @@ public class BattleDirector : MonoBehaviour
         left.SetFace(leftFace);
         right.SetFace(rightFace);
 
-        // 遭遇：暗転して「！」
+        // 遭遇：暗転が回りながら開いて、2 人が見える（イハ：前の「！」は SceneFade の演出に置きかえた）
         Wide();
         Snap();
-        yield return new WaitForSeconds(1.2f);
-        Title = "";
-        for (float t = 0; t < 0.4f; t += Time.deltaTime) { Black = 1f - t / 0.4f; yield return null; }
         Black = 0f;
-        yield return new WaitForSeconds(0.8f);
+        yield return SceneFade.Reveal();
+        yield return new WaitForSeconds(0.5f);
 
         yield return Turn(left, battle.me, -Spread, leftColor);
         yield return Turn(right, battle.opponent, Spread, rightColor);

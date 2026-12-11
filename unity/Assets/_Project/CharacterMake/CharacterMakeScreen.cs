@@ -48,7 +48,7 @@ public class CharacterMakeScreen : MonoBehaviour
     {
         using var media = Get($"/media/{id}");
         yield return media.SendWebRequest();
-        SceneManager.LoadScene(media.responseCode == 404 ? "Recording" : "Forest");
+        SceneFade.Load(media.responseCode == 404 ? "Recording" : "Forest");
     }
 
     UnityWebRequest Get(string path)
@@ -75,7 +75,7 @@ public class CharacterMakeScreen : MonoBehaviour
             yield break;
         }
         UserSession.SaveUserId(JsonUtility.FromJson<Created>(request.downloadHandler.text).user_id);
-        SceneManager.LoadScene("Recording");
+        SceneFade.Load("Recording");
     }
 
     void OnGUI()
