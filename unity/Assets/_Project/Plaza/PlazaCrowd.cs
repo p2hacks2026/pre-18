@@ -30,6 +30,7 @@ public class PlazaCrowd : MonoBehaviour
         public Color color = Color.gray;
         public Face face;
         public ShoutCharacter body; // 広場に置いていなければ null
+        public bool looping;        // 叫びを繰り返している最中（人ごとに独立）
     }
 
     // 画面の下の一覧（高さを 400 とした座標）
@@ -308,27 +309,34 @@ public class PlazaCrowd : MonoBehaviour
         }
     }
 
-    // shortcut: 同時に叫ぶのは1人だけ。にぎやかさが足りなければ、間隔を縮めるか複数人にする
+    // 広場に置いた人は、全員がそれぞれ叫びを繰り返す。長さは人によって違い、待ち合わせもしない
     IEnumerator Shout()
     {
-        int next = 0;
         while (true)
         {
-            yield return new WaitForSeconds(ShoutGapSec);
-            var camera = Camera.main;
-            if (camera == null) continue;
-            for (int i = 0; i < people.Count; i++)
-            {
-                int index = (next + i) % people.Count;
-                var body = people[index].body;
-                if (body == null || !Visible(camera, body.transform.position + Vector3.up)) continue;
-                next = index + 1;
-                bool done = false;
-                ShoutPlayer.Play(people[index].id, () => done = true);
-                while (!done) yield return null;
-                break;
-            }
+            yield return new WaitForSeconds(0.5f);
+            foreach (var person in people)
+                if (person.body != null && person.body.gameObject.activeSelf && !person.looping)
+                    StartCoroutine(ShoutLoop(person));
         }
+    }
+
+    IEnumerator ShoutLoop(Person person)
+    {
+        person.looping = true;
+        yield return new WaitForSeconds(UnityEngine.Random.value * ShoutGapSec); // 全員がぴったり同時にならないよう、少しずらして始める
+        while (person.body != null && person.body.gameObject.activeSelf)
+        {
+            var camera = Camera.main;
+            if (camera != null && Visible(camera, person.body.transform.position + Vector3.up)) // 画面に映っている人だけ
+            {
+                bool done = false;
+                ShoutPlayer.Play(person.id, () => done = true);
+                while (!done) yield return null;
+            }
+            yield return new WaitForSeconds(ShoutGapSec);
+        }
+        person.looping = false;
     }
 
     public static bool Visible(Camera camera, Vector3 point)
