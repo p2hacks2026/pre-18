@@ -13,7 +13,7 @@ namespace Bgm
     public class BgmPlayer : MonoBehaviour
     {
         // 【変更ポイント】音量（0〜1）。叫び声が聞こえにくいときは下げる
-        const float Volume = 0.5f;
+        const float Volume = 0.25f;
         const float SeVolume = 0.8f;
 
         const string BattleScene = "Greeting";
