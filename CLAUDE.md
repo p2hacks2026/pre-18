@@ -36,7 +36,7 @@
 | けんじ | すれちがい：位置取得と送信 `Passing/`<br>BGM（Suno で作成）・効果音（効果音ラボ）と再生 `Audio/`<br>Player Settings（アプリ名・アイコン・権限の説明文。イハから引き継ぎ） `AppIcon/` | サーバー土台・DB・ファイル保存 `core/`<br>ユーザー登録API `routers/users.py`<br>すれちがい照合・1日1回の判定・デモ用デバッグAPI `routers/passing.py`<br>勝敗の計算と保存・対戦API `routers/battles.py`<br>発表当日のサーバー環境 | – |
 | イハ | Unity土台（バージョン、フォルダ、Git設定、シーン構成、画面遷移）・通信の共通部分 `Common/`<br>キャラメイク画面（名前・性別・色の選択を含む） `CharacterMake/`<br>全体UI・すれちがい回数画面・デモ用ボタン・対戦結果の表示部品（らいとが `Greeting` シーンに置く） `UI/` | – （通信の形はけんじと合わせる） | – |
 | らいと | 録画・アフレコ・叫んだ言葉のテキスト入力・プレビュー・撮り直し・アップロード `Recording/`<br>キャラにモーションを当てて声と再生する `ShoutPlayer` `Motion/`<br>顔のパーツ選択（形と位置） `Motion/Face.cs`（画面はキャラメイク内）<br>すれちがい時のバトル演出（進行・カメラ・タイミング） `Greeting/`<br>広場：すれちがった人の配置、画面内の人だけ叫ばせる制御 `Plaza/` | 動画・音声の受け取りAPI `routers/media.py`<br>姿勢推定→アニメ用データ `media/` | – |
-| まっちゃん | – | 判定基準の作成・音声解析（音量・声の高さ・声質などの数値）・レベル・技名・気合度・エフェクトの種類・声の特徴（技名のフォント用）・戦いのキロク `judge/` | – |
+| まっちゃん | 録画画面の見た目・送信後の技名表示と「はい／いいえ」の確認・録画画面のアイコン `Recording/`（らいとの許可を得て `RecordingScreen.cs` を編集する） | 判定基準の作成・音声解析（音量・声の高さ・声質などの数値）・レベル・技名・気合度・エフェクトの種類・声の特徴（技名のフォント用）・戦いのキロク `judge/` | – |
 | るか | バトルのエフェクト3種（弾・ビーム・衝撃波）と文字の見た目（技名のフォントを含む） `Art/` | – | Blender キャラ（Humanoid 骨格・着せ替えパーツ）`blender/`<br>**最初に仮モデル1体**<br>広場の3D素材 `Art/` |
 
 フォルダはフロントなら `unity/Assets/_Project/` 以下、バックなら `server/app/` 以下。
@@ -74,7 +74,7 @@
 |---|---|---|---|
 | `POST /users` | けんじ | `name`, `gender`(`male`/`female`/`other`), `avatar`(JSON), `color`(`#RRGGBB`) | `user_id` |
 | `GET /users/{user_id}` | けんじ | – | `name`, `avatar`, `color`（レベルは返さない） |
-| `POST /media/{user_id}` | らいと | `video`(mp4), `audio`(wav), `text`(叫んだ言葉) | `status` |
+| `POST /media/{user_id}` | らいと | `video`(mp4), `audio`(wav), `text`(叫んだ言葉) | `status`, `move_name`, `trait`（録画画面の技名表示用。レベルは返さない） |
 | `GET /media/{user_id}` | らいと | – | `video_url`, `audio_url`, `motion_url`, `duration` |
 | `POST /location` | けんじ | `user_id`, `lat`, `lng`, `timestamp`(Unix 秒) | `{user_ids: [...]}` 新しくすれちがった相手（無ければ `[]`） |
 | `GET /passings/{user_id}` | けんじ | – | `{passings: [{user_id, name, count, last_date}]}` |
@@ -92,6 +92,11 @@
 ```
 - `eye` / `brow` / `mouth` は画像の番号（`Art/Resources/Face/` の `eye_N.png` など）。空の `{}` は上の初期値と同じ。
 - 位置は -4〜4。`eyeX` `browX` は左右の間隔（＋で広く）、`mouthX` は左右、`〜Y` は上下（＋で上）。
+
+### 録画画面（`Recording/`）
+- 左：丸いアイコン（撮影・録音・聞き直し）、録った映像、セリフの入力欄と送信ボタン。右：自分のキャラと技名。右上：「？」で説明。
+- 送信して判定が終わると、キャラが録った動きと声を再現し、技名が出る。「こちらでよろしいですか？」に「はい」→ 広場へ、「いいえ」→ 最初の状態に戻る（映像・声・セリフは残る）。
+- 送信した時点で登録は終わっている。「いいえ」でも、送り直すまでは今の技のまま。
 
 ### 対戦結果（`GET /battles` が返す JSON）
 ```json
