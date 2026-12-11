@@ -57,7 +57,7 @@ public class BattleMenu : MonoBehaviour
         public Item(string label, Color color, Action run) { this.label = label; this.color = color; this.run = run; }
     }
 
-    [Serializable] class Passing_ { public string user_id, name; public int count; }
+    [Serializable] class Passing_ { public string user_id, name, last_date; public int count; }
     [Serializable] class Passings { public Passing_[] passings; }
 
     const string SceneName = "Forest";
@@ -178,13 +178,16 @@ public class BattleMenu : MonoBehaviour
     void DrawLog()
     {
         GUI.skin.button.fontSize = GUI.skin.box.fontSize = GUI.skin.label.fontSize = 16;
-        GUI.Box(Panel, "すれちがった人（選ぶと再戦）");
+        // ログ（担当：けんじ）：見出しに人数とのべ回数、各行に回数と最後にすれちがった日
+        int total = 0;
+        foreach (var p in list) total += p.count;
+        GUI.Box(Panel, list.Length == 0 ? "すれちがった人（選ぶと再戦）" : $"{list.Length}人・のべ{total}回（選ぶと再戦）");
         if (list.Length == 0) { GUI.Label(new Rect(Panel.x + 10, Panel.y + 40, Panel.width - 20, 60), "まだ誰ともすれちがっていません"); return; }
         int pages = (list.Length + PerPage - 1) / PerPage;
         for (int i = 0; i < PerPage && page * PerPage + i < list.Length; i++)
         {
             int index = page * PerPage + i;
-            if (GUI.Button(new Rect(Panel.x + 10, Panel.y + 28 + i * 40, Panel.width - 20, 36), $"{list[index].name}　{list[index].count}回") && !busy)
+            if (GUI.Button(new Rect(Panel.x + 10, Panel.y + 28 + i * 40, Panel.width - 20, 36), $"{list[index].name}　{list[index].count}回　{MonthDay(list[index].last_date)}") && !busy)
                 StartCoroutine(Fight(index));
         }
         var bottom = Panel.yMax - 34;
@@ -192,6 +195,9 @@ public class BattleMenu : MonoBehaviour
         if (page < pages - 1 && GUI.Button(new Rect(Panel.xMax - 70, bottom, 60, 28), "▶")) page++;
         GUI.Label(new Rect(Panel.x + 105, bottom, 80, 28), $"{page + 1} / {pages}");
     }
+
+    // "2026-12-11" → "12/11"（読めなければ空）
+    static string MonthDay(string date) => DateTime.TryParse(date, out var d) ? $"{d.Month}/{d.Day}" : "";
 
     // ---- 項目で使う動き ----
 
