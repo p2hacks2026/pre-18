@@ -48,7 +48,9 @@
 | Recording / Greeting | らいと |
 | Plaza | らいと（今の広場は `Assets/Scenes/Forest.unity`。地面と自キャラ移動はイハ） |
 
-- シーンファイルは担当のフォルダに置く：`UI/Title.unity` `CharacterMake/CharacterMake.unity` `Recording/Recording.unity` `Greeting/Greeting.unity` `Plaza/Plaza.unity`（すべて `unity/Assets/_Project/` 以下）。最初に起動するのは Title。
+- シーンファイルは担当のフォルダに置く：`CharacterMake/CharacterMake.unity` `Recording/Recording.unity` `Greeting/Greeting.unity` `Plaza/Plaza.unity`（すべて `unity/Assets/_Project/` 以下）。
+- **最初に起動するのは広場（`Assets/Scenes/Forest.unity`）**。その上にオープニング（タイトル。イハ `UI/TitleScreen.cs`）を重ねて出す：村人が歩き回る島をカメラが回り、ロゴと「タップでスタート」。タップすると、初回（登録前）はキャラメイクへ、登録済みはそのまま広場の操作へ（叫びが未登録なら録画へ）。画面の切りかえは `SceneFade`。
+- オープニングを出している間は `TitleScreen.Showing` が true。広場に出す UI・操作は、これが true の間は何もしない。
 - すれちがい回数は専用の画面を作らず、広場メニューの「ログ」で見る（けんじ）。
 
 ## フォルダ構成

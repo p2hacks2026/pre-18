@@ -75,10 +75,10 @@ public class CharacterMakeScreen : MonoBehaviour
     }
 
     // FastAPI の GET /users/{id} が「ユーザーがいない」と返したか（本文が {"detail":"user not found"}）
-    static bool UserMissing(UnityWebRequest request) => ServerSaidNotFound(request, "user not found");
+    public static bool UserMissing(UnityWebRequest request) => ServerSaidNotFound(request, "user not found");
 
     // FastAPI の GET /media/{id} が「まだ録画していない」と返したか（本文が {"detail":"not found"}）
-    static bool MediaMissing(UnityWebRequest request) => ServerSaidNotFound(request, "not found");
+    public static bool MediaMissing(UnityWebRequest request) => ServerSaidNotFound(request, "not found");
 
     // 404 の本文が FastAPI の {"detail":"…"} の形で、その文のときだけ true。
     // ngrok やサーバーが止まっている時の 404 は本文がちがうので false（通信できないだけと考える）

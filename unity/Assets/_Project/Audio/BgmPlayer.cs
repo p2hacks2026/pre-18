@@ -14,7 +14,7 @@ namespace Bgm
     {
         // 【変更ポイント】音量（0〜1）。叫び声が聞こえにくいときは下げる
         const float Volume = 0.25f;
-        const float SeVolume = 0.8f;
+        public const float SeVolume = 0.56f;   // ボタンの音（0.8 から 3 割下げた。オープニングのスタートの音もこれ）
 
         const string BattleScene = "Greeting";
         const string RecordingScene = "Recording"; // 録音に音が入らないよう、BGM も効果音も鳴らさない
@@ -80,7 +80,8 @@ namespace Bgm
         {
             // タッチ（スマホ）・クリック（PC）した瞬間に効果音
             var pointer = Pointer.current;
-            if (pointer != null && pointer.press.wasPressedThisFrame && sceneName != RecordingScene && tapClip != null)
+            // オープニング（イハ）の間は、タップの音の代わりにスタートの音を TitleScreen が鳴らす
+            if (pointer != null && pointer.press.wasPressedThisFrame && sceneName != RecordingScene && tapClip != null && !TitleScreen.Showing)
                 seSource.PlayOneShot(tapClip);
 
             // バトル：決着（Step 4）したら勝ち／負けの曲。やり直し・次の相手ではバトルの曲に戻す
