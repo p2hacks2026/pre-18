@@ -1,18 +1,29 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 namespace Bgm
 {
     /// <summary>
-    /// BGM：シーンに合わせて曲をループ再生する（担当：けんじ）。
+    /// BGM と効果音（担当：けんじ）。
+    /// - シーンに合わせて曲をループ再生する。バトルは決着したら勝ち／負けの曲に変える。
+    /// - 画面をタッチ（クリック）したら効果音を鳴らす。
     /// アプリ起動時に自動で作られ、シーンが変わっても消えない（シーンに置かなくてよい）。
     /// </summary>
     public class BgmPlayer : MonoBehaviour
     {
         // 【変更ポイント】音量（0〜1）。叫び声が聞こえにくいときは下げる
         const float Volume = 0.5f;
+        const float SeVolume = 0.8f;
 
-        AudioSource source;
+        const string BattleScene = "Greeting";
+        const string RecordingScene = "Recording"; // 録音に音が入らないよう、BGM も効果音も鳴らさない
+
+        AudioSource source;   // BGM
+        AudioSource seSource; // 効果音
+        AudioClip tapClip;
+        string sceneName;
+        BattleDirector director; // バトルの進み具合を見るだけ（らいとのコードは変えない）
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
@@ -27,7 +38,7 @@ namespace Bgm
         {
             "CharacterMake" => "bgm_title", // タイトル
             "Forest" => "bgm_title",        // 広場
-            "Greeting" => "bgm_battle",     // バトル
+            BattleScene => "bgm_battle",    // バトル（決着後は bgm_win / bgm_lose）
             _ => null,                      // Recording など（録音に BGM が入らないように止める）
         };
 
@@ -37,6 +48,12 @@ namespace Bgm
             source.loop = true;
             source.volume = Volume;
             source.playOnAwake = false;
+
+            seSource = gameObject.AddComponent<AudioSource>();
+            seSource.volume = SeVolume;
+            seSource.playOnAwake = false;
+            tapClip = Resources.Load<AudioClip>("se_tap");
+
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
 
@@ -45,7 +62,35 @@ namespace Bgm
         void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             if (mode == LoadSceneMode.Additive) return;
-            var name = ClipFor(scene.name);
+            sceneName = scene.name;
+            director = null;
+            Play(ClipFor(sceneName));
+        }
+
+        void Update()
+        {
+            // タッチ（スマホ）・クリック（PC）した瞬間に効果音
+            var pointer = Pointer.current;
+            if (pointer != null && pointer.press.wasPressedThisFrame && sceneName != RecordingScene && tapClip != null)
+                seSource.PlayOneShot(tapClip);
+
+            // バトル：決着（Step 4）したら勝ち／負けの曲。やり直し・次の相手ではバトルの曲に戻す
+            if (sceneName == BattleScene)
+            {
+                if (director == null) director = FindFirstObjectByType<BattleDirector>();
+                if (director != null) Play(director.Step >= 4 && director.Battle != null
+                    ? (Won(director.Battle) ? "bgm_win" : "bgm_lose")
+                    : "bgm_battle");
+            }
+        }
+
+        // BattleDirector と同じ判定
+        static bool Won(BattleData b) => string.IsNullOrEmpty(b.winner_id)
+            ? b.me.total >= b.opponent.total
+            : b.winner_id == b.me.user_id;
+
+        void Play(string name)
+        {
             if (name == null) { source.Stop(); return; }
             if (source.isPlaying && source.clip != null && source.clip.name == name) return; // 同じ曲なら続ける
             source.clip = Resources.Load<AudioClip>(name);
