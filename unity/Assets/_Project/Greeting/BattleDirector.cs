@@ -32,7 +32,7 @@ public class BattleDirector : MonoBehaviour
     const string SceneName = "Greeting";
     const float Spread = 1.6f;      // 中央から左右への距離
     const float MinTurnSec = 2f;    // 声が取れなくても、この秒数は見せる
-    static readonly Color LeftColor = new Color(0.35f, 0.6f, 1f), RightColor = new Color(1f, 0.4f, 0.35f);
+    static readonly Color LeftColor = new Color(0.35f, 0.6f, 1f), RightColor = new Color(1f, 0.4f, 0.35f); // 色が取れない時
 
     static readonly Queue<string> pending = new Queue<string>(); // まだ見せていない相手の user_id
     static string returnScene;                                   // 演出の後に戻るシーン
@@ -42,6 +42,7 @@ public class BattleDirector : MonoBehaviour
     float shake;                    // カメラの揺れの大きさ
     readonly List<BattleEffect> effects = new List<BattleEffect>();
     string otherId;                 // 今見せている相手（すれちがいで届いた時だけ）
+    Color leftColor, rightColor;    // 本人が登録時に選んだ色
 
     // すれちがいは、どの画面にいても受け取る
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -147,16 +148,22 @@ public class BattleDirector : MonoBehaviour
     IEnumerator Run(BattleData battle)
     {
         Battle = battle;
-        if (left == null)
-        {
-            left = Spawn(-Spread, 135f, LeftColor);
-            right = Spawn(Spread, 225f, RightColor);
-            cameraBase = Camera.main.transform.position;
-        }
-
-        // 遭遇：暗転して「！」
         Black = 1f;
         Title = "！";
+        leftColor = LeftColor;
+        rightColor = RightColor;
+        yield return LoadColor(battle.me.user_id, c => leftColor = c);
+        yield return LoadColor(battle.opponent.user_id, c => rightColor = c);
+        if (left == null)
+        {
+            left = Spawn(-Spread, 135f);
+            right = Spawn(Spread, 225f);
+            cameraBase = Camera.main.transform.position;
+        }
+        Tint(left, leftColor);
+        Tint(right, rightColor);
+
+        // 遭遇：暗転して「！」
         Wide();
         Snap();
         yield return new WaitForSeconds(1.2f);
@@ -165,8 +172,8 @@ public class BattleDirector : MonoBehaviour
         Black = 0f;
         yield return new WaitForSeconds(0.8f);
 
-        yield return Turn(left, battle.me, -Spread, LeftColor);
-        yield return Turn(right, battle.opponent, Spread, RightColor);
+        yield return Turn(left, battle.me, -Spread, leftColor);
+        yield return Turn(right, battle.opponent, Spread, rightColor);
 
         bool won = string.IsNullOrEmpty(battle.winner_id) ? battle.me.total >= battle.opponent.total
                                                           : battle.winner_id == battle.me.user_id;
@@ -191,8 +198,8 @@ public class BattleDirector : MonoBehaviour
 
         var a = new Vector3(-Spread + 0.4f, 1.05f, 0);
         var b = new Vector3(Spread - 0.4f, 1.05f, 0);
-        var mine = NewEffect(battle.me.effect, LeftColor);
-        var theirs = NewEffect(battle.opponent.effect, RightColor);
+        var mine = NewEffect(battle.me.effect, leftColor);
+        var theirs = NewEffect(battle.opponent.effect, rightColor);
         var core = NewEffect("bullet", Color.yellow); // ぶつかっている所の光
         float x = 0f;
         void Draw(float tipA, float tipB, float coreSize)
@@ -307,13 +314,32 @@ public class BattleDirector : MonoBehaviour
         yield return new WaitForSeconds(0.3f);
     }
 
-    ShoutCharacter Spawn(float x, float yaw, Color color)
+    [System.Serializable] class UserInfo { public string color; }
+
+    // 取れなければ、仮の色のまま進める
+    IEnumerator LoadColor(string userId, System.Action<Color> set)
     {
-        var go = Instantiate(model, new Vector3(x, 0, 0), Quaternion.Euler(0, yaw, 0));
-        foreach (var r in go.GetComponentsInChildren<Renderer>())
+        var server = Read("ServerUrl").TrimEnd('/');
+        if (server.Length == 0 || string.IsNullOrEmpty(userId)) yield break;
+        using var request = UnityWebRequest.Get($"{server}/users/{userId}");
+        request.SetRequestHeader("ngrok-skip-browser-warning", "true");
+        request.timeout = 5;
+        yield return request.SendWebRequest();
+        if (request.result == UnityWebRequest.Result.Success &&
+            ColorUtility.TryParseHtmlString(JsonUtility.FromJson<UserInfo>(request.downloadHandler.text).color, out var color))
+            set(color);
+        else Debug.LogWarning($"[Battle] 色を取れませんでした: {request.error ?? "色が未登録"}");
+    }
+
+    ShoutCharacter Spawn(float x, float yaw) =>
+        Instantiate(model, new Vector3(x, 0, 0), Quaternion.Euler(0, yaw, 0)).AddComponent<ShoutCharacter>();
+
+    // 体だけ塗る（目・眉・口は元の色のまま）
+    static void Tint(ShoutCharacter character, Color color)
+    {
+        foreach (var r in character.GetComponentsInChildren<Renderer>())
             foreach (var m in r.materials)
-                if (!m.name.StartsWith("eye") && !m.name.StartsWith("brow") && !m.name.StartsWith("mouth")) m.color = color; // 色を選ぶ機能ができるまで固定
-        return go.AddComponent<ShoutCharacter>();
+                if (!m.name.StartsWith("eye") && !m.name.StartsWith("brow") && !m.name.StartsWith("mouth")) m.color = color;
     }
 
     void Wide() { cameraPosition = new Vector3(0, 1.5f, -5f); cameraTarget = new Vector3(0, 1.1f, 0); }
