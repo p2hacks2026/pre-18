@@ -57,10 +57,8 @@ public class ShoutPlayer : MonoBehaviour
 
     IEnumerator Load(string userId, Action<AudioClip, MotionData> done)
     {
-        // shortcut: URL は Resources の ServerUrl.txt（Git に上げない）から読む仮実装。イハの ApiClient ができたら差し替える
-        var asset = Resources.Load<TextAsset>("ServerUrl");
-        var baseUrl = asset == null ? null : asset.text.Trim().TrimEnd('/');
-        if (string.IsNullOrEmpty(baseUrl)) { Debug.LogWarning("[ShoutPlayer] ServerUrl.txt が無いので再生しません"); done(null, null); yield break; }
+        var baseUrl = UserSession.ServerUrl;
+        if (baseUrl == "") { Debug.LogWarning("[ShoutPlayer] 接続先が無いので再生しません"); done(null, null); yield break; }
 
         using (var info = UnityWebRequest.Get($"{baseUrl}/media/{UnityWebRequest.EscapeURL(userId)}"))
         {
