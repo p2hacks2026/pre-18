@@ -67,6 +67,7 @@ public class PlazaCrowd : MonoBehaviour
         if (player != null) center = player.transform.position;
         layout = JsonUtility.FromJson<Layout>(PlayerPrefs.GetString("Plaza." + me, "{}"));
         StartCoroutine(Shout());
+        StartCoroutine(ShowMyLook());
         while (true)
         {
             yield return Refresh();
@@ -102,6 +103,36 @@ public class PlazaCrowd : MonoBehaviour
             if (saved != null && Ground(new Ray(saved.position + Vector3.up * 0.5f, Vector3.down), out var ground))
                 Place(person, ground, saved.yaw);
         }
+    }
+
+    // 自分のキャラを、登録した色と顔の姿にする（モデルは他の人と同じ PlazaCharacter。元のモデルは隠す）
+    IEnumerator ShowMyLook()
+    {
+        if (player == null) yield break;
+        UserInfo info = null;
+        yield return Get($"/users/{me}", text => info = JsonUtility.FromJson<UserInfo>(text));
+        var model = Resources.Load<GameObject>("PlazaCharacter");
+        if (info == null || model == null || player == null) yield break;
+
+        var old = player.GetComponentInChildren<Animator>();
+        var body = Instantiate(model, player.transform);
+        body.transform.localPosition = Vector3.zero;
+        body.transform.localRotation = Quaternion.identity;
+        var scale = player.transform.lossyScale; // 元のモデルの拡大率を打ち消して、他の人と同じ大きさにする
+        body.transform.localScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z);
+
+        var animator = body.GetComponent<Animator>();
+        animator.runtimeAnimatorController = old.runtimeAnimatorController; // 歩く・走るは元のキャラと同じ動き
+        animator.applyRootMotion = false;
+        player.UseAnimator(animator);
+        foreach (var r in player.GetComponentsInChildren<Renderer>())
+            if (!r.transform.IsChildOf(body.transform)) r.enabled = false;
+        old.enabled = false;
+
+        var look = body.AddComponent<ShoutCharacter>(); // 色と顔を付けるために使う。叫ばせないので、すぐ止める
+        if (ColorUtility.TryParseHtmlString(info.color, out var c)) look.Tint(c);
+        look.SetFace(info.avatar);
+        look.enabled = false;
     }
 
     void Place(Person person, Vector3 position, float yaw)
@@ -150,7 +181,7 @@ public class PlazaCrowd : MonoBehaviour
     {
         if (player != null && player.StickActive) return;
         // holdingTray：ボタンや一覧の上（移動操作をさせない）
-        holdingTray = OverZoom(at) || (people.Count > 0 && OverTray(at));
+        holdingTray = people.Count > 0 && OverTray(at);
         dragged = holdingTray ? TrayPerson(at) : PlacedAt(at);
         if (!holdingTray && dragged == null) return; // 何もない所は、今までどおり移動
         pressedAt = at;
@@ -240,25 +271,11 @@ public class PlazaCrowd : MonoBehaviour
     // 画面の座標（左下が原点）を、描く座標（左上が原点・高さ 400）に直す
     static Vector2 Local(Vector2 at) => new Vector2((at.x - Screen.safeArea.x) / Scale, (Screen.safeArea.yMax - at.y) / Scale);
 
-    // 右端の ＋（0）と −（1）のボタン
-    static Rect ZoomButton(int i) => new Rect(TrayWidth - 62f, 400f - TrayHeight - 140f + i * 60f, 54f, 54f);
-
-    static bool OverZoom(Vector2 at) => ZoomButton(0).Contains(Local(at)) || ZoomButton(1).Contains(Local(at));
-
-    // shortcut: ピンチは移動・カメラの指とぶつかるのでボタンにした。画角を変えるだけで、カメラの位置は動かない
-    public static void Zoom(float degrees)
-    {
-        var camera = Camera.main;
-        if (camera != null) camera.fieldOfView = Mathf.Clamp(camera.fieldOfView + degrees, 25f, 75f);
-    }
-
     void OnGUI()
     {
         var safe = Screen.safeArea;
         GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity, new Vector3(Scale, Scale, 1));
         GUI.skin.label.fontSize = GUI.skin.button.fontSize = GUI.skin.box.fontSize = 16;
-        if (GUI.Button(ZoomButton(0), "＋")) Zoom(-8f);
-        if (GUI.Button(ZoomButton(1), "−")) Zoom(8f);
         if (people.Count == 0) return;
 
         var tray = new Rect(0, 400f - TrayHeight, TrayWidth, TrayHeight);

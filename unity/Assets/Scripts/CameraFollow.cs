@@ -6,19 +6,15 @@ using UnityEngine.InputSystem;
 public class CameraFollow : MonoBehaviour
 {
     [SerializeField] Transform target;
-    [SerializeField] Vector3 targetOffset = new Vector3(0f, 0.8f, 0f);
 
-    [Header("距離")]
-    [SerializeField] float distance = 4.5f;
-    [SerializeField] float minDistance = 2f;
-    [SerializeField] float maxDistance = 10f;
-    [SerializeField] float zoomStep = 0.6f;
+    // 広場のカメラは、距離と高さを固定する（拡大縮小と上下の傾きはできない）。左右に回すことだけできる
+    [Header("固定のカメラ位置")]
+    [SerializeField] float fixedDistance = 7f;    // キャラからの距離
+    [SerializeField] float fixedPitch = 30f;      // 見下ろす角度（大きいほど高い所から見る）
+    [SerializeField] Vector3 lookOffset = new Vector3(0f, 0.9f, 0f); // キャラのどこを映すか（足もとからの高さ）
 
-    [Header("角度")]
+    [Header("向き")]
     [SerializeField] float yaw = 0f;
-    [SerializeField] float pitch = 20f;
-    [SerializeField] float minPitch = -5f;
-    [SerializeField] float maxPitch = 70f;
     [SerializeField] float mouseSensitivity = 0.2f;
     [SerializeField] float stickSensitivity = 120f;
     [SerializeField] float touchDegreesPerScreen = 180f;  // 2本目の指で画面の幅ぶんなぞると何度回るか
@@ -35,7 +31,7 @@ public class CameraFollow : MonoBehaviour
     {
         if (target)
         {
-            focus = target.position + targetOffset;
+            focus = target.position + lookOffset;
             player = target.GetComponent<PlayerController>();
         }
     }
@@ -44,18 +40,16 @@ public class CameraFollow : MonoBehaviour
     {
         if (!target) return;
 
-        ReadInput(out Vector2 rotate, out float scroll);
+        ReadInput(out Vector2 rotate);
         yaw += rotate.x;
-        pitch = Mathf.Clamp(pitch - rotate.y, minPitch, maxPitch);
-        if (scroll != 0f) distance = Mathf.Clamp(distance - Mathf.Sign(scroll) * zoomStep, minDistance, maxDistance);
 
         float t = 1f - Mathf.Exp(-followSmooth * Time.deltaTime);
-        focus = Vector3.Lerp(focus, target.position + targetOffset, t);
+        focus = Vector3.Lerp(focus, target.position + lookOffset, t);
 
-        Quaternion rot = Quaternion.Euler(pitch, yaw, 0f);
+        Quaternion rot = Quaternion.Euler(fixedPitch, yaw, 0f);
         Vector3 back = rot * Vector3.back;
-        float d = distance;
-        if (Physics.SphereCast(focus, collisionRadius, back, out RaycastHit hit, distance, obstacleMask, QueryTriggerInteraction.Ignore)
+        float d = fixedDistance;
+        if (Physics.SphereCast(focus, collisionRadius, back, out RaycastHit hit, fixedDistance, obstacleMask, QueryTriggerInteraction.Ignore)
             && !hit.transform.IsChildOf(target))
         {
             d = Mathf.Max(hit.distance, 0.5f);
@@ -64,16 +58,14 @@ public class CameraFollow : MonoBehaviour
         transform.SetPositionAndRotation(focus + back * d, rot);
     }
 
-    void ReadInput(out Vector2 rotate, out float scroll)
+    void ReadInput(out Vector2 rotate)
     {
         rotate = Vector2.zero;
-        scroll = 0f;
 #if ENABLE_INPUT_SYSTEM
         var m = Mouse.current;
         if (m != null)
         {
             if (m.rightButton.isPressed) rotate += m.delta.ReadValue() * mouseSensitivity;
-            scroll = m.scroll.ReadValue().y;
         }
         var g = Gamepad.current;
         if (g != null) rotate += g.rightStick.ReadValue() * stickSensitivity * Time.deltaTime;
@@ -82,7 +74,6 @@ public class CameraFollow : MonoBehaviour
 #else
         if (Input.GetMouseButton(1))
             rotate = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 10f * mouseSensitivity;
-        scroll = Input.mouseScrollDelta.y;
 #endif
     }
 }
