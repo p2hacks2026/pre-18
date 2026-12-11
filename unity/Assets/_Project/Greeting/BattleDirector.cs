@@ -103,7 +103,7 @@ public class BattleDirector : MonoBehaviour
         Title = Caption = "";
 
         // 相手：すれちがいで届いた人。無ければ dummy に入れた user_id（確認用）
-        var myId = otherId != null ? Read("DebugUserId") : dummy.me.user_id;
+        var myId = otherId != null ? UserSession.UserId : dummy.me.user_id;
         var other = otherId ?? dummy.opponent.user_id;
         if (string.IsNullOrEmpty(myId) || string.IsNullOrEmpty(other))
         {
@@ -114,7 +114,7 @@ public class BattleDirector : MonoBehaviour
 
         Black = 1f;
         Title = "！";
-        var url = $"{Read("ServerUrl").TrimEnd('/')}/battles/{myId}/{other}";
+        var url = $"{UserSession.ServerUrl}/battles/{myId}/{other}";
         for (int i = 0; i < 10; i++) // 戦いのキロクを作成中（pending）なら、少し待って取り直す
         {
             using var request = UnityWebRequest.Get(url);
@@ -137,12 +137,6 @@ public class BattleDirector : MonoBehaviour
         Black = 0f;
         Title = message;
         Finished = true;
-    }
-
-    static string Read(string name)
-    {
-        var asset = Resources.Load<TextAsset>(name); // shortcut: PassingSender と同じ仮の読み方。UserSession ができたら差し替える
-        return asset == null ? "" : asset.text.Trim();
     }
 
     IEnumerator Run(BattleData battle)
@@ -319,7 +313,7 @@ public class BattleDirector : MonoBehaviour
     // 取れなければ、仮の色のまま進める
     IEnumerator LoadColor(string userId, System.Action<Color> set)
     {
-        var server = Read("ServerUrl").TrimEnd('/');
+        var server = UserSession.ServerUrl;
         if (server.Length == 0 || string.IsNullOrEmpty(userId)) yield break;
         using var request = UnityWebRequest.Get($"{server}/users/{userId}");
         request.SetRequestHeader("ngrok-skip-browser-warning", "true");

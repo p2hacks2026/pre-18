@@ -33,14 +33,8 @@ namespace Passing
 
         IEnumerator Start()
         {
-            // shortcut: URL とユーザーIDは Resources の txt（Git に上げない）から読む仮実装。イハの ApiClient / UserSession ができたら差し替える
-            var url = ReadText("ServerUrl")?.TrimEnd('/');
-            var userId = ReadText("DebugUserId");
-            if (string.IsNullOrEmpty(url) || string.IsNullOrEmpty(userId))
-            {
-                Debug.LogWarning("[Passing] Passing/Resources/ServerUrl.txt と DebugUserId.txt が無いので送信しません");
-                yield break;
-            }
+            // 登録が終わる（user_id と接続先が決まる）まで待つ
+            while (UserSession.UserId == "" || UserSession.ServerUrl == "") yield return new WaitForSeconds(1f);
 
 #if UNITY_ANDROID
             if (!Permission.HasUserAuthorizedPermission(Permission.FineLocation))
@@ -57,7 +51,7 @@ namespace Passing
             {
                 var status = Input.location.status;
                 if (status == LocationServiceStatus.Running)
-                    yield return Send(url, userId, Input.location.lastData);
+                    yield return Send(UserSession.ServerUrl, UserSession.UserId, Input.location.lastData);
                 else if (status != LocationServiceStatus.Initializing)
                     Input.location.Start(10f, 5f); // 位置情報がオフ・拒否だった場合に、次の回で取り直す
                 yield return new WaitForSeconds(status == LocationServiceStatus.Initializing ? 1f : IntervalSec);
@@ -80,12 +74,6 @@ namespace Passing
             if (ids.Length == 0) yield break;
             Debug.Log($"[Passing] すれちがい：{string.Join(", ", ids)}");
             OnPassed?.Invoke(ids);
-        }
-
-        static string ReadText(string name)
-        {
-            var asset = Resources.Load<TextAsset>(name);
-            return asset == null ? null : asset.text.Trim();
         }
     }
 }
