@@ -37,6 +37,15 @@ public class SceneFade : MonoBehaviour
 
     public static bool Busy { get; private set; }
 
+    // エディタで Domain Reload がオフだと、static の値が前の Play から残る。
+    // 切りかえの途中で Play を止めると Busy が true のままになり、次から移れなくなるので、Play のたびに戻す
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        Busy = false;
+        instance = null;
+    }
+
     static SceneFade Instance
     {
         get
