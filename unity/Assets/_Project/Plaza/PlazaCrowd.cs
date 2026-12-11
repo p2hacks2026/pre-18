@@ -2,26 +2,49 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
 
-// 担当：らいと。広場：すれちがった人を並べて、画面に映っている人を順番に叫ばせる。
+// 担当：らいと。広場：すれちがった人は画面の下の一覧に入り、ドラッグして好きな場所に置く。
+// 置いた人のうち、画面に映っている人を順番に叫ばせる。置いた場所はこの端末に保存する。
 // 広場のシーンを開くと自動で作られる（シーンには置かない）。
+[DefaultExecutionOrder(-100)] // 移動操作より先に触った場所を調べる
 public class PlazaCrowd : MonoBehaviour
 {
     const string SceneName = "Forest";
-    const int MaxPeople = 16;      // 増やすと重くなる。新しくすれちがった人を優先
+    const int MaxPeople = 16;      // 広場に置ける人数。増やすと重くなる
     const float RefreshSec = 15f;  // 新しい人がいないか見に行く間隔
     const float ShoutGapSec = 3f;  // 叫び終わってから次の人までの間
     const float MaxDistance = 25f; // これより遠い人は叫ばせない
 
-    [Serializable] class Passing_ { public string user_id; }
+    [Serializable] class Passing_ { public string user_id, name; }
     [Serializable] class Passings { public Passing_[] passings; }
     [Serializable] class UserInfo { public string color; public Face avatar; }
+    [Serializable] class Spot { public string id; public Vector3 position; public float yaw; }
+    [Serializable] class Layout { public List<Spot> items = new List<Spot>(); }
 
-    readonly List<ShoutCharacter> people = new List<ShoutCharacter>();
-    Vector3 center; // 自分のキャラの出発点。この周りに並べる
-    int spot;       // 次に試す場所の番号
+    class Person
+    {
+        public string id, name;
+        public Color color = Color.gray;
+        public Face face;
+        public ShoutCharacter body; // 広場に置いていなければ null
+    }
+
+    // 画面の下の一覧（高さを 400 とした座標）
+    const float TrayHeight = 70f, ItemWidth = 96f, ArrowWidth = 40f;
+
+    readonly List<Person> people = new List<Person>();
+    Layout layout = new Layout();
+    string me, notice = "";
+    Vector3 center;          // 自分のキャラの出発点。地面の高さの基準
+    PlayerController player; // 担当：イハ。ドラッグ中は止める
+    int page;
+
+    Person dragged;
+    Vector2 pressedAt;
+    bool movedFar, canPlace, holdingTray;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Watch()
@@ -37,79 +60,215 @@ public class PlazaCrowd : MonoBehaviour
 
     IEnumerator Start()
     {
-        var me = UserSession.UserId;
+        me = UserSession.UserId;
         if (me == "" || UserSession.ServerUrl == "") yield break;
         Debug.Log($"[Plaza] 自分の user_id：{me}");
-        var player = FindFirstObjectByType<PlayerController>();
+        player = FindFirstObjectByType<PlayerController>();
         if (player != null) center = player.transform.position;
+        layout = JsonUtility.FromJson<Layout>(PlayerPrefs.GetString("Plaza." + me, "{}"));
         StartCoroutine(Shout());
         while (true)
         {
-            yield return Refresh(me);
+            yield return Refresh();
             yield return new WaitForSeconds(RefreshSec);
         }
     }
 
     // 画面を移る時は、叫び声を止める
-    void OnDestroy() => ShoutPlayer.Stop();
+    void OnDestroy()
+    {
+        if (player != null) player.enabled = true;
+        ShoutPlayer.Stop();
+    }
 
-    IEnumerator Refresh(string me)
+    IEnumerator Refresh()
     {
         string json = null;
         yield return Get($"/passings/{me}", text => json = text);
         if (json == null) yield break;
         foreach (var p in JsonUtility.FromJson<Passings>(json).passings)
         {
-            if (people.Count >= MaxPeople) yield break;
-            if (people.Exists(c => c.userId == p.user_id)) continue;
-            var color = Color.gray;
-            Face face = null;
+            if (people.Exists(x => x.id == p.user_id)) continue;
+            var person = new Person { id = p.user_id, name = p.name };
             yield return Get($"/users/{p.user_id}", text =>
             {
                 var info = JsonUtility.FromJson<UserInfo>(text);
-                face = info.avatar;
-                if (ColorUtility.TryParseHtmlString(info.color, out var c)) color = c;
+                person.face = info.avatar;
+                if (ColorUtility.TryParseHtmlString(info.color, out var c)) person.color = c;
             });
-            Add(p.user_id, color, face);
+            people.Add(person);
+            // 前に置いた場所があれば、そこに立たせる（地図が変わって置けなくなっていたら一覧のまま）
+            var saved = layout.items.Find(x => x.id == person.id);
+            if (saved != null && Ground(new Ray(saved.position + Vector3.up * 0.5f, Vector3.down), out var ground))
+                Place(person, ground, saved.yaw);
         }
     }
 
-    void Add(string userId, Color color, Face face)
+    void Place(Person person, Vector3 position, float yaw)
     {
-        var model = Resources.Load<GameObject>("PlazaCharacter");
-        if (model == null) { Debug.LogWarning("[Plaza] Plaza/Resources/PlazaCharacter がありません"); return; }
-        Vector3 position;
-        do
+        if (person.body == null)
         {
-            if (spot >= 48) return; // 立てる場所が足りない
-            position = center + Spot(spot++);
+            var model = Resources.Load<GameObject>("PlazaCharacter");
+            if (model == null) { Debug.LogWarning("[Plaza] Plaza/Resources/PlazaCharacter がありません"); return; }
+            person.body = Instantiate(model, position, Quaternion.Euler(0f, yaw, 0f), transform).AddComponent<ShoutCharacter>();
+            person.body.userId = person.id;
+            person.body.Tint(person.color);
+            person.body.SetFace(person.face);
         }
-        while (!OnGround(ref position));
-        var toCenter = center - position;
-        var facing = Quaternion.LookRotation(new Vector3(toCenter.x, 0f, toCenter.z)); // 中央を向く
-        var character = Instantiate(model, position, facing, transform).AddComponent<ShoutCharacter>();
-        character.userId = userId;
-        character.Tint(color);
-        character.SetFace(face);
-        people.Add(character);
+        person.body.gameObject.SetActive(true);
+        person.body.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
     }
 
-    // 出発点と同じくらいの高さの地面がある所だけに立たせる（川の底・屋根の上・島の外を避ける）
-    bool OnGround(ref Vector3 position)
+    // 線の先にある、キャラを置ける地面を探す（壁・川の底・屋根の上・噴水やベンチの所は置けない）
+    bool Ground(Ray ray, out Vector3 point)
     {
-        if (!Physics.Raycast(position + Vector3.up * 3f, Vector3.down, out var hit, 6f, ~0, QueryTriggerInteraction.Ignore)) return false;
-        if (Mathf.Abs(hit.point.y - center.y) > 1f) return false;
-        // 噴水やベンチなどに重なる場所は避ける
-        if (Physics.CheckCapsule(hit.point + Vector3.up * 0.7f, hit.point + Vector3.up * 1.7f, 0.5f, ~0, QueryTriggerInteraction.Ignore)) return false;
-        position = hit.point;
-        return true;
+        point = default;
+        var nearest = float.MaxValue;
+        var normal = Vector3.zero;
+        foreach (var hit in Physics.RaycastAll(ray, 100f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.distance >= nearest || (player != null && hit.transform.IsChildOf(player.transform))) continue;
+            nearest = hit.distance;
+            point = hit.point;
+            normal = hit.normal;
+        }
+        return normal.y > 0.7f && Mathf.Abs(point.y - center.y) <= 1f
+            && !Physics.CheckCapsule(point + Vector3.up * 0.7f, point + Vector3.up * 1.7f, 0.4f, ~0, QueryTriggerInteraction.Ignore);
     }
 
-    // 中央（自分の出る場所）を囲むように、内側の輪に8人、外側の輪に8人
-    public static Vector3 Spot(int index)
+    void Update()
     {
-        float angle = (index % 8) * 45f + (index / 8) * 22.5f;
-        return Quaternion.Euler(0f, angle, 0f) * Vector3.forward * (4f + (index / 8) * 3f);
+        var pointer = Pointer.current;
+        if (pointer == null) return;
+        var at = pointer.position.ReadValue();
+        if (pointer.press.wasPressedThisFrame) Press(at);
+        if (dragged != null && pointer.press.isPressed) Drag(at);
+        if (!pointer.press.isPressed && (dragged != null || holdingTray)) Release(at);
+    }
+
+    public void Press(Vector2 at)
+    {
+        if (people.Count == 0 || (player != null && player.StickActive)) return;
+        holdingTray = OverTray(at);
+        dragged = holdingTray ? TrayPerson(at) : PlacedAt(at);
+        if (!holdingTray && dragged == null) return; // 何もない所は、今までどおり移動
+        pressedAt = at;
+        movedFar = canPlace = false;
+        notice = "";
+        if (player != null) player.enabled = false;
+    }
+
+    public void Drag(Vector2 at)
+    {
+        movedFar |= Vector2.Distance(at, pressedAt) > Screen.height * 0.02f;
+        if (!movedFar) return;
+        var camera = Camera.main;
+        canPlace = false;
+        if (!OverTray(at) && camera != null && Ground(camera.ScreenPointToRay(at), out var point))
+        {
+            canPlace = true;
+            var toCamera = camera.transform.position - point;
+            Place(dragged, point, Mathf.Atan2(toCamera.x, toCamera.z) * Mathf.Rad2Deg); // こちらを向く
+        }
+        else if (dragged.body != null) dragged.body.gameObject.SetActive(false);
+    }
+
+    public void Release(Vector2 at)
+    {
+        if (player != null) player.enabled = true;
+        holdingTray = false;
+        var person = dragged;
+        dragged = null;
+        if (person == null || !movedFar) return; // 触っただけなら何も変えない
+
+        layout.items.RemoveAll(x => x.id == person.id);
+        if (canPlace && Placed() <= MaxPeople)
+        {
+            var t = person.body.transform;
+            layout.items.Add(new Spot { id = person.id, position = t.position, yaw = t.eulerAngles.y });
+        }
+        else
+        {
+            if (canPlace) notice = $"広場に置けるのは {MaxPeople} 人までです";
+            if (person.body != null) Destroy(person.body.gameObject);
+            person.body = null;
+        }
+        PlayerPrefs.SetString("Plaza." + me, JsonUtility.ToJson(layout));
+        PlayerPrefs.Save();
+    }
+
+    int Placed() => people.FindAll(x => x.body != null).Count;
+
+    // 触った所にいる、置いたキャラ（手前の人を優先）
+    Person PlacedAt(Vector2 at)
+    {
+        var camera = Camera.main;
+        if (camera == null) return null;
+        var ray = camera.ScreenPointToRay(at);
+        Person found = null;
+        var nearest = float.MaxValue;
+        foreach (var person in people)
+        {
+            if (person.body == null) continue;
+            var bounds = new Bounds(person.body.transform.position + Vector3.up, new Vector3(0.8f, 2f, 0.8f));
+            if (bounds.IntersectRay(ray, out var distance) && distance < nearest) { nearest = distance; found = person; }
+        }
+        return found;
+    }
+
+    static float Scale => Screen.safeArea.height / 400f;
+    static float TrayWidth => Screen.safeArea.width / Scale;
+    int PerPage => Mathf.Max(1, (int)((TrayWidth - ArrowWidth * 2f) / ItemWidth));
+
+    static bool OverTray(Vector2 at) => at.y < Screen.safeArea.yMin + TrayHeight * Scale;
+
+    // 一覧の i 番目（今のページの中）の枠
+    static Rect Item(int i) => new Rect(ArrowWidth + i * ItemWidth + 3f, 400f - TrayHeight + 6f, ItemWidth - 6f, TrayHeight - 12f);
+
+    List<Person> Waiting() => people.FindAll(x => x.body == null);
+
+    Person TrayPerson(Vector2 at)
+    {
+        // 画面の座標（左下が原点）を、一覧の座標（左上が原点）に直す
+        var local = new Vector2((at.x - Screen.safeArea.x) / Scale, (Screen.safeArea.yMax - at.y) / Scale);
+        var waiting = Waiting();
+        for (int i = 0; i < PerPage && page * PerPage + i < waiting.Count; i++)
+            if (Item(i).Contains(local)) return waiting[page * PerPage + i];
+        return null;
+    }
+
+    void OnGUI()
+    {
+        if (people.Count == 0) return;
+        var safe = Screen.safeArea;
+        GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity, new Vector3(Scale, Scale, 1));
+        GUI.skin.label.fontSize = GUI.skin.button.fontSize = GUI.skin.box.fontSize = 16;
+
+        var tray = new Rect(0, 400f - TrayHeight, TrayWidth, TrayHeight);
+        GUI.Box(tray, GUIContent.none);
+        var waiting = Waiting();
+        var pages = Mathf.Max(1, Mathf.CeilToInt((float)waiting.Count / PerPage));
+        page = Mathf.Clamp(page, 0, pages - 1);
+        if (page > 0 && GUI.Button(new Rect(2, tray.y + 6, ArrowWidth - 4, TrayHeight - 12), "◀")) page--;
+        if (page < pages - 1 && GUI.Button(new Rect(TrayWidth - ArrowWidth + 2, tray.y + 6, ArrowWidth - 4, TrayHeight - 12), "▶")) page++;
+        for (int i = 0; i < PerPage && page * PerPage + i < waiting.Count; i++)
+        {
+            var person = waiting[page * PerPage + i];
+            var area = Item(i);
+            GUI.Box(area, GUIContent.none);
+            GUI.DrawTexture(new Rect(area.center.x - 13, area.y + 4, 26, 26), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, person.color, 0, 13);
+            var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, wordWrap = false, clipping = TextClipping.Clip };
+            GUI.Label(new Rect(area.x, area.y + 32, area.width, 24), person.name, style);
+        }
+        var hint = notice != "" ? notice : waiting.Count == people.Count ? "ドラッグして広場に置こう" : "";
+        if (hint != "") GUI.Label(new Rect(8, tray.y - 24, TrayWidth, 24), hint);
+
+        if (dragged != null && movedFar && !canPlace)
+        {
+            var mouse = Event.current.mousePosition;
+            var text = mouse.y > tray.y ? "一覧に戻す" : "ここには置けません";
+            GUI.Box(new Rect(mouse.x - 80, mouse.y - 50, 160, 28), text);
+        }
     }
 
     // shortcut: 同時に叫ぶのは1人だけ。にぎやかさが足りなければ、間隔を縮めるか複数人にする
@@ -124,10 +283,11 @@ public class PlazaCrowd : MonoBehaviour
             for (int i = 0; i < people.Count; i++)
             {
                 int index = (next + i) % people.Count;
-                if (!Visible(camera, people[index].transform.position + Vector3.up)) continue;
+                var body = people[index].body;
+                if (body == null || !Visible(camera, body.transform.position + Vector3.up)) continue;
                 next = index + 1;
                 bool done = false;
-                ShoutPlayer.Play(people[index].userId, () => done = true);
+                ShoutPlayer.Play(people[index].id, () => done = true);
                 while (!done) yield return null;
                 break;
             }
