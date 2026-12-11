@@ -33,6 +33,14 @@ public class ShoutPlayer : MonoBehaviour
         instance.StartCoroutine(instance.Run(userId, onComplete));
     }
 
+    // 流れている声と、これから流す声を止める（画面を移る時に使う。onComplete は呼ばない）
+    public static void Stop()
+    {
+        if (instance == null) return;
+        instance.StopAllCoroutines();
+        instance.source.Stop();
+    }
+
     IEnumerator Run(string userId, Action onComplete)
     {
         AudioClip clip = null;
@@ -57,10 +65,8 @@ public class ShoutPlayer : MonoBehaviour
 
     IEnumerator Load(string userId, Action<AudioClip, MotionData> done)
     {
-        // shortcut: URL は Resources の ServerUrl.txt（Git に上げない）から読む仮実装。イハの ApiClient ができたら差し替える
-        var asset = Resources.Load<TextAsset>("ServerUrl");
-        var baseUrl = asset == null ? null : asset.text.Trim().TrimEnd('/');
-        if (string.IsNullOrEmpty(baseUrl)) { Debug.LogWarning("[ShoutPlayer] ServerUrl.txt が無いので再生しません"); done(null, null); yield break; }
+        var baseUrl = UserSession.ServerUrl;
+        if (baseUrl == "") { Debug.LogWarning("[ShoutPlayer] 接続先が無いので再生しません"); done(null, null); yield break; }
 
         using (var info = UnityWebRequest.Get($"{baseUrl}/media/{UnityWebRequest.EscapeURL(userId)}"))
         {

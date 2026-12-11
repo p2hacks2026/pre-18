@@ -32,7 +32,7 @@ public class BattleDirector : MonoBehaviour
     const string SceneName = "Greeting";
     const float Spread = 1.6f;      // 中央から左右への距離
     const float MinTurnSec = 2f;    // 声が取れなくても、この秒数は見せる
-    static readonly Color LeftColor = new Color(0.35f, 0.6f, 1f), RightColor = new Color(1f, 0.4f, 0.35f);
+    static readonly Color LeftColor = new Color(0.35f, 0.6f, 1f), RightColor = new Color(1f, 0.4f, 0.35f); // 色が取れない時
 
     static readonly Queue<string> pending = new Queue<string>(); // まだ見せていない相手の user_id
     static string returnScene;                                   // 演出の後に戻るシーン
@@ -42,6 +42,7 @@ public class BattleDirector : MonoBehaviour
     float shake;                    // カメラの揺れの大きさ
     readonly List<BattleEffect> effects = new List<BattleEffect>();
     string otherId;                 // 今見せている相手（すれちがいで届いた時だけ）
+    Color leftColor, rightColor;    // 本人が登録時に選んだ色
 
     // すれちがいは、どの画面にいても受け取る
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -102,7 +103,7 @@ public class BattleDirector : MonoBehaviour
         Title = Caption = "";
 
         // 相手：すれちがいで届いた人。無ければ dummy に入れた user_id（確認用）
-        var myId = otherId != null ? Read("DebugUserId") : dummy.me.user_id;
+        var myId = otherId != null ? UserSession.UserId : dummy.me.user_id;
         var other = otherId ?? dummy.opponent.user_id;
         if (string.IsNullOrEmpty(myId) || string.IsNullOrEmpty(other))
         {
@@ -113,7 +114,7 @@ public class BattleDirector : MonoBehaviour
 
         Black = 1f;
         Title = "！";
-        var url = $"{Read("ServerUrl").TrimEnd('/')}/battles/{myId}/{other}";
+        var url = $"{UserSession.ServerUrl}/battles/{myId}/{other}";
         for (int i = 0; i < 10; i++) // 戦いのキロクを作成中（pending）なら、少し待って取り直す
         {
             using var request = UnityWebRequest.Get(url);
@@ -138,25 +139,25 @@ public class BattleDirector : MonoBehaviour
         Finished = true;
     }
 
-    static string Read(string name)
-    {
-        var asset = Resources.Load<TextAsset>(name); // shortcut: PassingSender と同じ仮の読み方。UserSession ができたら差し替える
-        return asset == null ? "" : asset.text.Trim();
-    }
-
     IEnumerator Run(BattleData battle)
     {
         Battle = battle;
-        if (left == null)
-        {
-            left = Spawn(-Spread, 135f, LeftColor);
-            right = Spawn(Spread, 225f, RightColor);
-            cameraBase = Camera.main.transform.position;
-        }
-
-        // 遭遇：暗転して「！」
         Black = 1f;
         Title = "！";
+        leftColor = LeftColor;
+        rightColor = RightColor;
+        yield return LoadColor(battle.me.user_id, c => leftColor = c);
+        yield return LoadColor(battle.opponent.user_id, c => rightColor = c);
+        if (left == null)
+        {
+            left = Spawn(-Spread, 135f);
+            right = Spawn(Spread, 225f);
+            cameraBase = Camera.main.transform.position;
+        }
+        left.Tint(leftColor);
+        right.Tint(rightColor);
+
+        // 遭遇：暗転して「！」
         Wide();
         Snap();
         yield return new WaitForSeconds(1.2f);
@@ -165,8 +166,8 @@ public class BattleDirector : MonoBehaviour
         Black = 0f;
         yield return new WaitForSeconds(0.8f);
 
-        yield return Turn(left, battle.me, -Spread, LeftColor);
-        yield return Turn(right, battle.opponent, Spread, RightColor);
+        yield return Turn(left, battle.me, -Spread, leftColor);
+        yield return Turn(right, battle.opponent, Spread, rightColor);
 
         bool won = string.IsNullOrEmpty(battle.winner_id) ? battle.me.total >= battle.opponent.total
                                                           : battle.winner_id == battle.me.user_id;
@@ -177,7 +178,7 @@ public class BattleDirector : MonoBehaviour
         winner.transform.rotation = Quaternion.Euler(0, 180, 0); // 正面を向く
         Step = 4;
         Title = $"{(won ? battle.me : battle.opponent).name} の勝ち！";
-        Focus(won ? -Spread : Spread);
+        FocusWinner(won ? -Spread : Spread);
         Finished = true;
     }
 
@@ -191,8 +192,8 @@ public class BattleDirector : MonoBehaviour
 
         var a = new Vector3(-Spread + 0.4f, 1.05f, 0);
         var b = new Vector3(Spread - 0.4f, 1.05f, 0);
-        var mine = NewEffect(battle.me.effect, LeftColor);
-        var theirs = NewEffect(battle.opponent.effect, RightColor);
+        var mine = NewEffect(battle.me.effect, leftColor);
+        var theirs = NewEffect(battle.opponent.effect, rightColor);
         var core = NewEffect("bullet", Color.yellow); // ぶつかっている所の光
         float x = 0f;
         void Draw(float tipA, float tipB, float coreSize)
@@ -307,16 +308,29 @@ public class BattleDirector : MonoBehaviour
         yield return new WaitForSeconds(0.3f);
     }
 
-    ShoutCharacter Spawn(float x, float yaw, Color color)
+    [System.Serializable] class UserInfo { public string color; }
+
+    // 取れなければ、仮の色のまま進める
+    IEnumerator LoadColor(string userId, System.Action<Color> set)
     {
-        var go = Instantiate(model, new Vector3(x, 0, 0), Quaternion.Euler(0, yaw, 0));
-        foreach (var r in go.GetComponentsInChildren<Renderer>())
-            foreach (var m in r.materials)
-                if (!m.name.StartsWith("eye") && !m.name.StartsWith("brow")) m.color = color; // 色を選ぶ機能ができるまで固定
-        return go.AddComponent<ShoutCharacter>();
+        var server = UserSession.ServerUrl;
+        if (server.Length == 0 || string.IsNullOrEmpty(userId)) yield break;
+        using var request = UnityWebRequest.Get($"{server}/users/{userId}");
+        request.SetRequestHeader("ngrok-skip-browser-warning", "true");
+        request.timeout = 5;
+        yield return request.SendWebRequest();
+        if (request.result == UnityWebRequest.Result.Success &&
+            ColorUtility.TryParseHtmlString(JsonUtility.FromJson<UserInfo>(request.downloadHandler.text).color, out var color))
+            set(color);
+        else Debug.LogWarning($"[Battle] 色を取れませんでした: {request.error ?? "色が未登録"}");
     }
 
+    ShoutCharacter Spawn(float x, float yaw) =>
+        Instantiate(model, new Vector3(x, 0, 0), Quaternion.Euler(0, yaw, 0)).AddComponent<ShoutCharacter>();
+
     void Wide() { cameraPosition = new Vector3(0, 1.5f, -5f); cameraTarget = new Vector3(0, 1.1f, 0); }
+    // 勝者は、下の「戦いのキロク」に脚が隠れないように、引いて画面の上寄りに映す
+    void FocusWinner(float x) { cameraPosition = new Vector3(x * 0.5f, 1.1f, -4.1f); cameraTarget = new Vector3(x, 0.68f, 0); }
     void Focus(float x) { cameraPosition = new Vector3(x * 0.5f, 1.4f, -3.2f); cameraTarget = new Vector3(x, 1.15f, 0); }
 
     void Snap()

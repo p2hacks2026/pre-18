@@ -32,9 +32,9 @@
 
 | 人 | フロント（Unity / C#） | バック（Python） | 素材 |
 |---|---|---|---|
-| けんじ | すれちがい：位置取得と送信 `Passing/`<br>広場：配置、自キャラ移動、画面内の人だけ叫ばせる制御 `Plaza/` | サーバー土台・DB・ファイル保存 `core/`<br>ユーザー登録API `routers/users.py`<br>すれちがい照合・1日1回の判定・デモ用デバッグAPI `routers/passing.py`<br>勝敗の計算と保存・対戦API `routers/battles.py`<br>発表当日のサーバー環境 | – |
+| けんじ | すれちがい：位置取得と送信 `Passing/` | サーバー土台・DB・ファイル保存 `core/`<br>ユーザー登録API `routers/users.py`<br>すれちがい照合・1日1回の判定・デモ用デバッグAPI `routers/passing.py`<br>勝敗の計算と保存・対戦API `routers/battles.py`<br>発表当日のサーバー環境 | – |
 | イハ | Unity土台（バージョン、フォルダ、Git設定、シーン構成、画面遷移）・通信の共通部分 `Common/`<br>キャラメイク画面（名前・性別・色の選択を含む） `CharacterMake/`<br>全体UI・すれちがい回数画面・デモ用ボタン・対戦結果の表示部品（らいとが `Greeting` シーンに置く） `UI/` | – （通信の形はけんじと合わせる） | – |
-| らいと | 録画・アフレコ・叫んだ言葉のテキスト入力・プレビュー・撮り直し・アップロード `Recording/`<br>キャラにモーションを当てて声と再生する `ShoutPlayer` `Motion/`<br>すれちがい時のバトル演出（進行・カメラ・タイミング） `Greeting/` | 動画・音声の受け取りAPI `routers/media.py`<br>姿勢推定→アニメ用データ `media/` | – |
+| らいと | 録画・アフレコ・叫んだ言葉のテキスト入力・プレビュー・撮り直し・アップロード `Recording/`<br>キャラにモーションを当てて声と再生する `ShoutPlayer` `Motion/`<br>すれちがい時のバトル演出（進行・カメラ・タイミング） `Greeting/`<br>広場：すれちがった人の配置、画面内の人だけ叫ばせる制御 `Plaza/` | 動画・音声の受け取りAPI `routers/media.py`<br>姿勢推定→アニメ用データ `media/` | – |
 | まっちゃん | – | 判定基準の作成・音声解析（音量・声の高さ・声質などの数値）・レベル・技名・気合度・エフェクトの種類・戦いのキロク `judge/` | – |
 | るか | バトルのエフェクト3種（弾・ビーム・衝撃波）と文字の見た目 `Art/` | – | Blender キャラ（Humanoid 骨格・着せ替えパーツ）`blender/`<br>**最初に仮モデル1体**<br>広場の3D素材 `Art/` |
 
@@ -45,7 +45,7 @@
 |---|---|
 | Title / CharacterMake / PassingList | イハ |
 | Recording / Greeting | らいと |
-| Plaza | けんじ |
+| Plaza | らいと（今の広場は `Assets/Scenes/Forest.unity`。地面と自キャラ移動はイハ） |
 
 - シーンファイルは担当のフォルダに置く：`UI/Title.unity` `UI/PassingList.unity` `CharacterMake/CharacterMake.unity` `Recording/Recording.unity` `Greeting/Greeting.unity` `Plaza/Plaza.unity`（すべて `unity/Assets/_Project/` 以下）。最初に起動するのは Title。
 
@@ -181,7 +181,7 @@ ngrok http --url=<固定ドメイン> 8000
 
 ## Unity 環境（イハ）
 - Unity **6000.6.12f1**、テンプレート Universal 3D（URP）。全員このバージョンを Unity Hub で入れる（モジュール：Android Build Support。iPhone 用ビルドをする人は iOS Build Support も）。
-- 画面は**縦固定**。アプリ名は仮で `pre-18`、パッケージ名 `com.p2hacks2026.pre18`。
+- 画面は**横固定**。アプリ名は仮で `pre-18`、パッケージ名 `com.p2hacks2026.pre18`。
 - iPhone 用の位置情報・カメラ・マイクの説明文は Player Settings に設定済み。
 - 初期設定は Unity メニュー **Tools → Project Setup** で入る（何度実行しても同じ結果）。
 

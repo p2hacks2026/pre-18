@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Networking;
+using UnityEngine.SceneManagement;
 using UnityEngine.Video;
 #if UNITY_ANDROID
 using UnityEngine.Android;
@@ -16,9 +17,6 @@ public class RecordingScreen : MonoBehaviour
     const float MaxMegaBytes = 20f; // サーバー（routers/media.py）の上限
     const int SampleRate = 44100;
 
-    [Serializable] class NewUser { public string name = "テスト"; public string gender = "other"; public Empty avatar = new Empty(); public string color = "#3399FF"; } // 色の選択（イハ）ができるまで固定
-    [Serializable] class Empty { }
-    [Serializable] class Created { public string user_id; }
 
     // 撮り直し・録り直しのたびに差し替わる
     string videoPath, audioPath;
@@ -27,7 +25,7 @@ public class RecordingScreen : MonoBehaviour
     VideoPlayer player;
     AudioSource source;
     AudioClip voice;
-    bool busy;
+    bool busy, sent;
     string message = "「撮影」を押して、動きを撮ってください";
 
     void Start()
@@ -40,9 +38,9 @@ public class RecordingScreen : MonoBehaviour
         player.audioOutputMode = VideoAudioOutputMode.None; // 撮影時の音は使わない
         player.errorReceived += (_, error) => message = "動画を再生できません：" + error;
 
-        // 接続先は画面で入れた値を覚える。初回だけ ServerUrl.txt（Git に上げない）を使う
-        var asset = Resources.Load<TextAsset>("ServerUrl");
-        serverUrl = PlayerPrefs.GetString("ServerUrl", asset == null ? "" : asset.text.Trim());
+        serverUrl = UserSession.ServerUrl;
+        // 未登録なら、先にキャラを作る
+        if (UserSession.UserId == "" && Application.CanStreamedLevelBeLoaded("CharacterMake")) SceneManager.LoadScene("CharacterMake");
     }
 
     void OnGUI()
@@ -67,6 +65,8 @@ public class RecordingScreen : MonoBehaviour
         GUI.enabled = !busy && audioPath != null && shout.Trim() != "" && serverUrl.Trim() != "";
         if (GUILayout.Button("送信", GUILayout.Height(50))) StartCoroutine(Send());
         GUI.enabled = true;
+        if (sent && Application.CanStreamedLevelBeLoaded("Forest") && GUILayout.Button("広場へ", GUILayout.Height(40)))
+            SceneManager.LoadScene("Forest");
         GUILayout.EndArea();
 
         GUI.Label(new Rect(260, 285, width - 280, 60), message);
@@ -161,20 +161,10 @@ public class RecordingScreen : MonoBehaviour
     {
         busy = true;
         player.Stop();
-        var url = serverUrl.Trim().TrimEnd('/');
-        PlayerPrefs.SetString("ServerUrl", url);
-
-        // shortcut: ユーザーIDは接続先ごとに仮登録して覚える。イハの UserSession / ApiClient ができたら差し替える
-        var userId = PlayerPrefs.GetString("UserId@" + url, "");
-        if (userId == "")
-        {
-            message = "テスト用ユーザーを登録中…";
-            using var create = UnityWebRequest.Post(url + "/users", JsonUtility.ToJson(new NewUser()), "application/json");
-            yield return Request(create);
-            if (create.result != UnityWebRequest.Result.Success) { Fail(create); yield break; }
-            userId = JsonUtility.FromJson<Created>(create.downloadHandler.text).user_id;
-            PlayerPrefs.SetString("UserId@" + url, userId);
-        }
+        UserSession.SaveServerUrl(serverUrl);
+        var url = UserSession.ServerUrl;
+        var userId = UserSession.UserId;
+        if (userId == "") { message = "先にキャラを作ってください"; busy = false; yield break; }
 
         message = "送信中…（判定に少し時間がかかります）";
         var form = new WWWForm();
@@ -185,12 +175,17 @@ public class RecordingScreen : MonoBehaviour
         yield return Request(upload);
         if (upload.result != UnityWebRequest.Result.Success)
         {
-            // サーバーの DB が作り直されていたら、次の送信で登録し直す
-            if (upload.responseCode == 404) PlayerPrefs.DeleteKey("UserId@" + url);
             Fail(upload);
+            // サーバーの DB が作り直されていたら、キャラを作り直す
+            if (upload.responseCode == 404)
+            {
+                UserSession.ClearUserId();
+                if (Application.CanStreamedLevelBeLoaded("CharacterMake")) SceneManager.LoadScene("CharacterMake");
+            }
             yield break;
         }
         message = "送信できました！";
+        sent = true;
         busy = false;
     }
 
