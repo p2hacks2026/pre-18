@@ -41,7 +41,7 @@ async def upload(user_id: str, video: UploadFile = File(...), audio: UploadFile 
     except Exception:  # 音声が読めない等。ファイルは保存済みのまま
         logging.getLogger(__name__).exception("judge failed")
         raise HTTPException(422, "could not judge audio")
-    db.save_judge_result(user_id, r["level"], r["move_name"], r["spirit"], r["effect"])
+    db.save_judge_result(user_id, r["level"], r["move_name"], r["spirit"], r["effect"], r.get("trait", "normal"))
     return {"status": "ok"}
 
 
