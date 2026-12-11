@@ -431,11 +431,13 @@ Shader "Plaza/ToonGround"
                 float3 p = input.positionWS;
                 float wobble = (sin(p.x * 1.3 + p.z * 0.4) * sin(p.z * 1.1 - p.x * 0.3)) * _EdgeWobble;
 
-                float3 albedo = GrassPattern(_GrassColor.rgb, p.xz, distance(p, GetCameraPositionWS()));
+                float3 grassPat = GrassPattern(_GrassColor.rgb, p.xz, distance(p, GetCameraPositionWS()));
+                float3 albedo = grassPat;
+                float3 forestPat = saturate(_ForestColor.rgb + (grassPat - _GrassColor.rgb) * 0.85);   // 森の地面も同じ柄（濃い緑にずらす）
                 float height = p.y - UNITY_MATRIX_M._m13;                       // 島の原点からの高さ
                 float3 sand = SandPattern(p.xz, height, distance(p, GetCameraPositionWS()), input.color.b);
                 albedo = lerp(albedo, sand, step(0.5, input.color.r + wobble));
-                albedo = lerp(albedo, _ForestColor.rgb, step(0.5, input.color.g + wobble));
+                albedo = lerp(albedo, forestPat, step(0.5, input.color.g + wobble));
                 float rockStripe = step(0.5, frac(p.y / 3.2 + sin(p.x * 0.3) * 0.08));
                 float3 rock = lerp(_RockColor.rgb, _RockDarkColor.rgb, rockStripe);
                 albedo = lerp(albedo, rock, step(n.y, _RockSlope));

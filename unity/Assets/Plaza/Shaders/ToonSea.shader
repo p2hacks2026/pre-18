@@ -2,7 +2,7 @@
 // ・水面が大きくうねる
 // ・岸に近いほど明るい色になり、波打ち際に白い泡の線が寄せては返す
 // ・水面にキラキラの線が流れる
-// ・（湖など）雫が落ちたような輪の波紋が、あちこちで広がって消える
+// ・（湖など）「〜」の波の線が、風の向きへ流れながら、のびて現れ、ちぢんで消える
 // ・（湖など）風の向きに、小さなさざ波の印が流れる（Tools > Plaza > 風を置く の風に合わせる）
 // 岸への近さは、Blender で頂点の色（赤）に入れてある（1 = 波打ち際、0 = 沖）。スクリプトはいらない。
 Shader "Plaza/ToonSea"
@@ -18,9 +18,9 @@ Shader "Plaza/ToonSea"
         _FoamSpeed ("Foam Speed（泡が寄せる速さ）", Float) = 0.35
         _FoamLines ("Foam Lines（泡の線の数）", Float) = 2.5
         _Sparkle ("Sparkle（キラキラの量）", Range(0, 1)) = 0.5
-        _Ripples ("Ripples（輪の波紋の量。0 = なし）", Range(0, 1)) = 0
-        _RippleSize ("Ripple Size（輪の波紋の間かく m）", Range(1, 8)) = 3.5
-        _RippleColor ("Ripple Color（波紋の色）", Color) = (0.86, 0.97, 1, 1)
+        _Ripples ("Ripples（波の線の量。0 = なし）", Range(0, 1)) = 0
+        _RippleSize ("Ripple Size（波の線の間かく m）", Range(1, 8)) = 3.5
+        _RippleColor ("Ripple Color（波の線の色）", Color) = (0.86, 0.97, 1, 1)
         _Wavelets ("Wavelets（風のさざ波の量。0 = なし）", Range(0, 1)) = 0
         _Alpha ("Alpha（水の濃さ。1 = 透けない。岸の近くはもっと透ける）", Range(0, 1)) = 1
         [HideInInspector] _SrcBlend ("", Float) = 1
@@ -110,32 +110,34 @@ Shader "Plaza/ToonSea"
                 return frac(sin(p) * 43758.5453);
             }
 
-            // 雫が落ちたような輪：ます目ごとに、ときどき 1 つ生まれて広がり、細くなって消える
-            float RippleRings(float2 p, float t)
+            // 波の線：「〜」の形の短い線が、風の向きへゆっくり流れる。のびて現れ、ちぢんで消える
+            //         2 本ずつ（長い線と、少し後ろの短い線）で、マンガの波のように見せる
+            float WaveLines(float2 p, float t)
             {
-                float cell = _RippleSize;
-                float2 c = floor(p / cell);
-                float result = 0;
-                [unroll] for (int y = -1; y <= 1; y++)
-                [unroll] for (int x = -1; x <= 1; x++)
-                {
-                    float2 id = c + float2(x, y);
-                    float2 h = SeaHash2(id);
-                    float tt = t / (2.6 + h.x * 2.4) + h.y * 7.0;
-                    float age = frac(tt);
-                    float2 h2 = SeaHash2(id + floor(tt) * 17.31);
-                    float alive = step(h2.x, 0.6 * _Ripples);               // 毎回は出ない
-                    float2 center = (id + 0.2 + 0.6 * h2) * cell;
-                    float d = distance(p, center);
-                    float r = age * cell * (0.5 + 0.35 * h2.y);
-                    float width = 0.05 * (1.0 - age) + 0.012;                // 広がるほど細く
-                    float ring = step(abs(d - r), width)                     // 外の輪
-                               + step(abs(d - r * 0.6), width * 0.8) * step(0.15, age);   // 内の輪（少しおくれて）
-                    result = max(result, saturate(ring) * step(age, 0.85) * alive);
-                }
-                return result;
+                float2 dir = _PlazaWind.xy;
+                if (dot(dir, dir) > 1e-4) dir = normalize(dir); else dir = float2(0.8, 0.6);
+                float2 side = float2(-dir.y, dir.x);
+                float2 cellSize = float2(_RippleSize * 1.5, _RippleSize * 0.85);
+                float2 q = float2(dot(p, side), dot(p, dir) - t * 0.22) / cellSize;
+                q.x += floor(q.y) * 0.5;                                     // 段ごとに半分ずらす（並びがそろわないように）
+                float2 id = floor(q);
+                float2 h = SeaHash2(id + 1.3);
+                float tt = t / (3.2 + h.x * 2.0) + h.y * 9.0;
+                float life = frac(tt);                                       // 0 → 1 で 1 回
+                float alive = step(SeaHash2(id + floor(tt) * 13.7).x, 0.5 * _Ripples);
+                float2 g = (frac(q) - 0.5) * cellSize;                       // ます目の中の位置 m（x = 横、y = 風の向き）
+                g.y -= (h.y - 0.5) * cellSize.y * 0.35;
+                g.x -= (h.x - 0.5) * cellSize.x * 0.25 + (life - 0.5) * cellSize.x * 0.12;
+                float grow = sin(life * PI);                                 // のびて、ちぢむ
+                float halfLen = cellSize.x * 0.3 * grow;
+                float k = 2.0 * PI / (cellSize.x * 0.6);                    // 線 1 本で 1 回うねる（〜）
+                float wave = 0.13 * sin(g.x * k + t * 1.6 + h.x * 6.0);
+                float w = 0.03 + 0.015 * grow;                              // 線の太さ m
+                float line1 = step(abs(g.y - wave), w) * step(abs(g.x), halfLen);
+                float wave2 = 0.1 * sin((g.x + 0.3) * k + t * 1.6 + h.x * 6.0);
+                float line2 = step(abs(g.y + 0.3 - wave2), w * 0.8) * step(abs(g.x + 0.25), halfLen * 0.5);
+                return saturate(line1 + line2) * alive;
             }
-
             // 風のさざ波：風の向きに流れる小さなアーチの印。ときどき消えては現れる
             float Wavelets(float2 p, float t)
             {
@@ -177,7 +179,7 @@ Shader "Plaza/ToonSea"
                 // 波紋とさざ波（遠くはちらつくので消す。泡の上には出さない）
                 float near = saturate(1.0 - (distance(input.positionWS, GetCameraPositionWS()) - 25.0) / 15.0);
                 float rip = 0;
-                if (_Ripples > 0) rip = RippleRings(p, t);
+                if (_Ripples > 0) rip = WaveLines(p, t);
                 if (_Wavelets > 0) rip = max(rip, Wavelets(p, t) * 0.8);
                 rip *= near * (1.0 - foam) * step(shore, 0.85);
 
