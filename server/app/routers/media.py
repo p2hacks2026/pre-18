@@ -42,7 +42,7 @@ async def upload(user_id: str, video: UploadFile = File(...), audio: UploadFile 
         logging.getLogger(__name__).exception("judge failed")
         raise HTTPException(422, "could not judge audio")
     db.save_judge_result(user_id, r["level"], r["move_name"], r["spirit"], r["effect"], r.get("trait", "normal"))
-    return {"status": "ok"}
+    return {"status": "ok", "move_name": r["move_name"], "trait": r.get("trait", "normal")}  # 録画画面の技名表示用。レベルは返さない
 
 
 @router.get("/{user_id}")
