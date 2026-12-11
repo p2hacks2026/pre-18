@@ -21,7 +21,8 @@ public class PlazaCrowd : MonoBehaviour
     [Serializable] class Passing_ { public string user_id, name; }
     [Serializable] class Passings { public Passing_[] passings; }
     [Serializable] class UserInfo { public string color; public Face avatar; }
-    [Serializable] class Spot { public string id; public Vector3 position; public float yaw; }
+    [Serializable] class Spot { public string id; public Vector3 position; public float yaw; public bool locked; } // locked：タップで固定した（イハ）
+    const float WanderRadius = 4f; // 置いた場所のまわりを歩き回る広さ（m。イハ：PlazaWalker）
     [Serializable] class Layout { public List<Spot> items = new List<Spot>(); }
 
     class Person
@@ -30,6 +31,7 @@ public class PlazaCrowd : MonoBehaviour
         public Color color = Color.gray;
         public Face face;
         public ShoutCharacter body; // 広場に置いていなければ null
+        public PlazaWalker walker;  // 歩き回る・会話する・固定（イハ）
         public bool looping;        // 叫びを繰り返している最中（人ごとに独立）
     }
 
@@ -102,7 +104,10 @@ public class PlazaCrowd : MonoBehaviour
             // 前に置いた場所があれば、そこに立たせる（地図が変わって置けなくなっていたら一覧のまま）
             var saved = layout.items.Find(x => x.id == person.id);
             if (saved != null && Ground(new Ray(saved.position + Vector3.up * 0.5f, Vector3.down), out var ground))
+            {
                 Place(person, ground, saved.yaw);
+                if (person.walker != null) person.walker.Locked = saved.locked;
+            }
         }
     }
 
@@ -139,7 +144,8 @@ public class PlazaCrowd : MonoBehaviour
         look.enabled = false;
     }
 
-    void Place(Person person, Vector3 position, float yaw)
+    // byHand：ドラッグで動かしている最中（その間は歩き回らせない）
+    void Place(Person person, Vector3 position, float yaw, bool byHand = false)
     {
         if (person.body == null)
         {
@@ -149,9 +155,26 @@ public class PlazaCrowd : MonoBehaviour
             person.body.userId = person.id;
             person.body.Tint(person.color);
             person.body.SetFace(person.face);
+            person.walker = PlazaWalker.Attach(person.body.gameObject, position, WanderRadius);
         }
         person.body.gameObject.SetActive(true);
         person.body.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+        if (person.walker != null) person.walker.enabled = !byHand;
+    }
+
+    // タップした人を、その場に固定する／また歩き回らせる（イハ）。固定したかどうかは置いた場所と一緒に保存する
+    void ToggleLock(Person person)
+    {
+        var walker = person.walker;
+        if (walker == null) return;
+        walker.Locked = !walker.Locked;
+        var t = person.body.transform;
+        walker.SetHome(t.position);
+        layout.items.RemoveAll(x => x.id == person.id);
+        layout.items.Add(new Spot { id = person.id, position = t.position, yaw = t.eulerAngles.y, locked = walker.Locked });
+        PlayerPrefs.SetString("Plaza." + me, JsonUtility.ToJson(layout));
+        PlayerPrefs.Save();
+        notice = walker.Locked ? $"{person.name} をその場に止めました（もう一度タップで歩きだします）" : $"{person.name} が歩きまわります";
     }
 
     // 線の先にある、キャラを置ける地面を探す（壁・川の底・屋根の上・噴水やベンチの所は置けない）
@@ -205,7 +228,7 @@ public class PlazaCrowd : MonoBehaviour
         {
             canPlace = true;
             var toCamera = camera.transform.position - point;
-            Place(dragged, point, Mathf.Atan2(toCamera.x, toCamera.z) * Mathf.Rad2Deg); // こちらを向く
+            Place(dragged, point, Mathf.Atan2(toCamera.x, toCamera.z) * Mathf.Rad2Deg, true); // こちらを向く
         }
         else if (dragged.body != null) dragged.body.gameObject.SetActive(false);
     }
@@ -213,16 +236,25 @@ public class PlazaCrowd : MonoBehaviour
     public void Release(Vector2 at)
     {
         if (player != null) player.enabled = true;
+        bool fromTray = holdingTray;
         holdingTray = false;
         var person = dragged;
         dragged = null;
-        if (person == null || !movedFar) return; // 触っただけなら何も変えない
+        if (person == null) return;
+        if (!movedFar)
+        {
+            // 広場にいる人をタップしただけなら、固定する／また歩かせる（イハ）
+            if (!fromTray && person.body != null) ToggleLock(person);
+            return;
+        }
 
         layout.items.RemoveAll(x => x.id == person.id);
         if (canPlace && Placed() <= MaxPeople)
         {
             var t = person.body.transform;
-            layout.items.Add(new Spot { id = person.id, position = t.position, yaw = t.eulerAngles.y });
+            bool locked = person.walker != null && person.walker.Locked;
+            layout.items.Add(new Spot { id = person.id, position = t.position, yaw = t.eulerAngles.y, locked = locked });
+            if (person.walker != null) { person.walker.enabled = true; person.walker.SetHome(t.position); } // 置いた所のまわりを歩く
         }
         else
         {

@@ -20,7 +20,6 @@ public class TitleScreen : MonoBehaviour
     // ===================================================================
     const string SceneName = "Forest";
     const int VillagerCount = 10;         // 歩き回る村人の数
-    const float WalkSpeed = 1.6f;         // 村人の歩く速さ（m/秒。歩く動きは 2 で 1 歩ぶん）
     const float WanderRadius = 7f;        // 村人が歩き回る広さ（出てきた場所からの半径 m）
     const float ShotSec = 6f;             // 1 か所を映す長さ（秒）
     const float ShotTurn = 28f;           // 1 か所を映す間に、カメラがまわりを回る角度（度）
@@ -49,13 +48,8 @@ public class TitleScreen : MonoBehaviour
     public static bool Showing { get; private set; }
     static bool launched;   // アプリを起動して最初の画面を見たか
 
-    class Villager
-    {
-        public Transform body;
-        public Animator animator;
-        public Vector3 home, target;
-        public float wait;
-    }
+    // 村人：歩く・立ち止まる・会話するのは PlazaWalker（広場の人と同じ動き）
+    class Villager { public Transform body; }
 
     struct Shot { public Vector3 center; public float size; }
 
@@ -177,7 +171,6 @@ public class TitleScreen : MonoBehaviour
     void Update()
     {
         since += Time.deltaTime;
-        foreach (var v in villagers) Walk(v);
 
         var pointer = Pointer.current;
         if (!starting && since > LogoDelay + LogoPopSec * 0.5f && pointer != null && pointer.press.wasPressedThisFrame)
@@ -293,7 +286,6 @@ public class TitleScreen : MonoBehaviour
     void SpawnVillagers()
     {
         var model = Resources.Load<GameObject>("PlazaCharacter");
-        var controller = Resources.Load<RuntimeAnimatorController>("PlayerAnimator");
         if (model == null) return;
         // 半分は広場、残りは映す場所のまわりに出す
         var centers = new List<Vector3>();
@@ -301,87 +293,28 @@ public class TitleScreen : MonoBehaviour
         for (int i = 0; i < VillagerCount; i++)
         {
             var around = i < VillagerCount / 2 || centers.Count < 2 ? centers[0] : centers[1 + i % (centers.Count - 1)];
-            if (!Ground(around, around.y, 12f, out var spot, true)) continue;
+            if (!Spawn(around, 12f, out var spot)) continue;
             var body = Instantiate(model, spot, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
-            var animator = body.GetComponent<Animator>();
-            if (animator != null && controller != null)
-            {
-                animator.runtimeAnimatorController = controller;
-                animator.applyRootMotion = false;
-                animator.SetBool("Grounded", true);
-                animator.SetFloat("MotionSpeed", 1f);
-            }
             var look = body.AddComponent<ShoutCharacter>();   // 色と顔を付けるためだけに使う
             if (ColorUtility.TryParseHtmlString(Colors[Random.Range(0, Colors.Length)], out var c)) look.Tint(c);
             look.SetFace(new Face { eye = Random.Range(0, Face.Eyes), brow = Random.Range(0, Face.Brows), mouth = Random.Range(0, Face.Mouths) });
             look.enabled = false;
-            var v = new Villager { body = body.transform, animator = animator, home = spot, target = spot, wait = Random.Range(0f, 2f) };
-            villagers.Add(v);
+            PlazaWalker.Attach(body, spot, WanderRadius);
+            villagers.Add(new Villager { body = body.transform });
         }
     }
 
-    // around のまわり radius の中で、人が立てる地面を探す（高さが level から大きく変わる所・物がある所はだめ）
-    bool Ground(Vector3 around, float level, float radius, out Vector3 point, bool anyHeight)
+    // around のまわり radius の中で、人が立てる地面を探す（高さはどこでもよい）
+    static bool Spawn(Vector3 around, float radius, out Vector3 point)
     {
         for (int k = 0; k < 20; k++)
         {
             var p = Random.insideUnitCircle * radius;
-            if (Stand(around + new Vector3(p.x, 0f, p.y), level, anyHeight ? 30f : 1.2f, out point)) return true;
+            if (PlazaWalker.Stand(around + new Vector3(p.x, 0f, p.y), around.y, 30f, out point)) return true;
         }
         point = around;
         return false;
     }
-
-    bool Stand(Vector3 at, float level, float maxStep, out Vector3 point)
-    {
-        point = at;
-        float nearest = float.MaxValue; var normal = Vector3.zero; bool found = false;
-        foreach (var hit in Physics.RaycastAll(new Ray(new Vector3(at.x, level + 6f, at.z), Vector3.down), 40f, ~0, QueryTriggerInteraction.Ignore))
-        {
-            if (hit.distance >= nearest || IsVillager(hit.transform) || (player != null && hit.transform.IsChildOf(player.transform))) continue;
-            nearest = hit.distance; point = hit.point; normal = hit.normal; found = true;
-        }
-        return found && normal.y > 0.7f && Mathf.Abs(point.y - level) <= maxStep
-            && !Physics.CheckCapsule(point + Vector3.up * 0.6f, point + Vector3.up * 1.6f, 0.35f, ~0, QueryTriggerInteraction.Ignore);
-    }
-
-    bool IsVillager(Transform t)
-    {
-        foreach (var v in villagers) if (v.body != null && t.IsChildOf(v.body)) return true;
-        return false;
-    }
-
-    void Walk(Villager v)
-    {
-        if (v.body == null) return;
-        if (v.wait > 0)
-        {
-            v.wait -= Time.deltaTime;
-            if (v.animator != null) v.animator.SetFloat("Speed", 0f, 0.15f, Time.deltaTime);
-            return;
-        }
-        var pos = v.body.position;
-        var to = v.target - pos; to.y = 0;
-        if (to.magnitude < 0.3f)
-        {
-            v.wait = Random.Range(0.8f, 3.5f);                        // ときどき立ち止まる
-            Ground(v.home, v.home.y, WanderRadius, out v.target, false);
-            return;
-        }
-        var dir = to.normalized;
-        var step = pos + dir * WalkSpeed * Time.deltaTime;
-        // 0.4m 先が歩けない（段差・物・水）なら、行き先を変える
-        if (!Stand(pos + dir * 0.4f, pos.y, 0.5f, out _) || !Stand(step, pos.y, 0.5f, out var ground))
-        {
-            v.wait = 0.4f;
-            Ground(v.home, v.home.y, WanderRadius, out v.target, false);
-            return;
-        }
-        v.body.SetPositionAndRotation(ground,
-            Quaternion.RotateTowards(v.body.rotation, Quaternion.LookRotation(dir), 360f * Time.deltaTime));
-        if (v.animator != null) v.animator.SetFloat("Speed", WalkSpeed, 0.15f, Time.deltaTime);
-    }
-
     // ===================================================================
     //  画面：ロゴ・TAP TO START
     // ===================================================================

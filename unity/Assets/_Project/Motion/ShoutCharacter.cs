@@ -156,6 +156,9 @@ public class ShoutCharacter : MonoBehaviour
 
     public void PlayMotion(MotionData data) { motion = data; startTime = Time.time; }
 
+    /// <summary>叫びの動きをしている最中か（イハ：PlazaWalker が、その間は歩かせない）</summary>
+    public bool Playing => motion != null;
+
     [ContextMenu("叫ぶ（確認用・再生中に使う）")]
     void TestPlay() => ShoutPlayer.Play(userId, null);
 
