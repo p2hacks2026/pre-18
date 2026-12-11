@@ -85,6 +85,14 @@ public class ShoutCharacter : MonoBehaviour
         };
     }
 
+    // 体だけ本人の色に塗る（目・眉・口は元の色のまま）
+    public void Tint(Color color)
+    {
+        foreach (var r in GetComponentsInChildren<Renderer>())
+            foreach (var m in r.materials)
+                if (!m.name.StartsWith("eye") && !m.name.StartsWith("brow") && !m.name.StartsWith("mouth")) m.color = color;
+    }
+
     public void PlayMotion(MotionData data) { motion = data; startTime = Time.time; }
 
     [ContextMenu("叫ぶ（確認用・再生中に使う）")]

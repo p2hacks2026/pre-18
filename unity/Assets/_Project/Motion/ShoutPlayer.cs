@@ -33,6 +33,14 @@ public class ShoutPlayer : MonoBehaviour
         instance.StartCoroutine(instance.Run(userId, onComplete));
     }
 
+    // 流れている声と、これから流す声を止める（画面を移る時に使う。onComplete は呼ばない）
+    public static void Stop()
+    {
+        if (instance == null) return;
+        instance.StopAllCoroutines();
+        instance.source.Stop();
+    }
+
     IEnumerator Run(string userId, Action onComplete)
     {
         AudioClip clip = null;
