@@ -13,13 +13,17 @@ public class CharacterMakeScreen : MonoBehaviour
     static readonly string[] GenderLabels = { "男", "女", "その他" };
     static readonly string[] Colors = { "#2F80FF", "#FF4A3D", "#2FC45A", "#FFD400", "#A45CFF", "#FF8AD0", "#FF8A00", "#333333" };
 
-    [Serializable] class NewUser { public string name; public string gender; public Empty avatar = new Empty(); public string color; }
-    [Serializable] class Empty { }
+    [Serializable] class NewUser { public string name; public string gender; public Face avatar; public string color; }
     [Serializable] class Created { public string user_id; }
 
     string userName = "", serverUrl = "", message = "";
     int gender = 2, color;
     bool busy = true;
+
+    readonly Face face = new Face();
+    ShoutCharacter preview; // 顔を作っている時に見せるキャラ（あれば顔の画面）
+    int part;               // 0=目 1=眉 2=口
+    static readonly string[] Parts = { "め", "まゆ", "くち" };
 
     IEnumerator Start()
     {
@@ -59,7 +63,7 @@ public class CharacterMakeScreen : MonoBehaviour
     {
         busy = true;
         message = "登録中…";
-        var body = JsonUtility.ToJson(new NewUser { name = name.Trim(), gender = genderValue, color = colorValue });
+        var body = JsonUtility.ToJson(new NewUser { name = name.Trim(), gender = genderValue, color = colorValue, avatar = face });
         using var request = UnityWebRequest.Post(UserSession.ServerUrl + "/users", body, "application/json");
         request.SetRequestHeader("ngrok-skip-browser-warning", "true");
         request.timeout = 15;
@@ -82,7 +86,9 @@ public class CharacterMakeScreen : MonoBehaviour
         GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity, new Vector3(scale, scale, 1));
         GUI.skin.label.fontSize = GUI.skin.button.fontSize = GUI.skin.textField.fontSize = 18;
 
-        GUILayout.BeginArea(new Rect((safe.width / scale - 440) / 2, 10, 440, 390), GUI.skin.box);
+        if (preview != null) { FaceGUI(); return; }
+
+        GUILayout.BeginArea(new Rect((safe.width / scale - 440) / 2, 5, 440, 390), GUI.skin.box);
         GUI.enabled = !busy;
         GUILayout.Label("なまえ");
         userName = GUILayout.TextField(userName, 20, GUILayout.Height(34));
@@ -99,9 +105,9 @@ public class CharacterMakeScreen : MonoBehaviour
             GUI.DrawTexture(new Rect(area.x + 5, area.y + 5, area.width - 10, area.height - 10), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, c, 0, 0);
         }
         GUILayout.EndHorizontal();
-        GUILayout.Space(8);
+        if (GUILayout.Button("かおを作る", GUILayout.Height(34))) OpenFace();
         GUI.enabled = !busy && userName.Trim() != "" && serverUrl.Trim() != "";
-        if (GUILayout.Button("決定", GUILayout.Height(46)))
+        if (GUILayout.Button("決定", GUILayout.Height(40)))
         {
             UserSession.SaveServerUrl(serverUrl);
             StartCoroutine(Register(userName, Genders[gender], Colors[color]));
@@ -111,6 +117,66 @@ public class CharacterMakeScreen : MonoBehaviour
         GUILayout.Label("接続先");
         serverUrl = GUILayout.TextField(serverUrl);
         GUI.enabled = true;
+        GUILayout.EndArea();
+    }
+
+    // 顔の画面：左で選んで、右のキャラで確かめる
+    public void OpenFace()
+    {
+        var model = Resources.Load<GameObject>("PlazaCharacter");
+        if (model == null) { message = "キャラのモデルがありません"; return; }
+        preview = Instantiate(model, Vector3.zero, Quaternion.identity).AddComponent<ShoutCharacter>();
+        ColorUtility.TryParseHtmlString(Colors[color], out var c);
+        preview.Tint(c);
+        preview.SetFace(face);
+        // 顔が画面の右半分に大きく映る位置（キャラは +Z 向き）
+        var view = Camera.main.transform;
+        view.SetPositionAndRotation(new Vector3(0.55f, 1.65f, 2.2f), Quaternion.Euler(0, 180, 0));
+        Camera.main.fieldOfView = 40;
+    }
+
+    void FaceGUI()
+    {
+        GUILayout.BeginArea(new Rect(10, 10, 300, 380), GUI.skin.box);
+        part = GUILayout.Toolbar(part, Parts, GUILayout.Height(40));
+        var (number, x, y, count) = part switch
+        {
+            0 => (face.eye, face.eyeX, face.eyeY, Face.Eyes),
+            1 => (face.brow, face.browX, face.browY, Face.Brows),
+            _ => (face.mouth, face.mouthX, face.mouthY, Face.Mouths),
+        };
+
+        GUILayout.Space(8);
+        GUILayout.Label("かたち");
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("◀", GUILayout.Height(40))) number = (number + count - 1) % count;
+        GUILayout.Label($"{number + 1} / {count}", GUILayout.Width(70));
+        if (GUILayout.Button("▶", GUILayout.Height(40))) number = (number + 1) % count;
+        GUILayout.EndHorizontal();
+
+        GUILayout.Label("いち");
+        if (GUILayout.Button("上", GUILayout.Height(38))) y++;
+        GUILayout.BeginHorizontal();
+        // 口の左右：こちらを向いたキャラなので、画面の左がキャラの +X
+        if (GUILayout.Button(part == 2 ? "左" : "せまく", GUILayout.Height(38))) x += part == 2 ? 1 : -1;
+        if (GUILayout.Button(part == 2 ? "右" : "ひろく", GUILayout.Height(38))) x += part == 2 ? -1 : 1;
+        GUILayout.EndHorizontal();
+        if (GUILayout.Button("下", GUILayout.Height(38))) y--;
+        x = Mathf.Clamp(x, -Face.MaxStep, Face.MaxStep);
+        y = Mathf.Clamp(y, -Face.MaxStep, Face.MaxStep);
+        if (GUILayout.Button("元の位置に戻す", GUILayout.Height(30))) x = y = 0;
+
+        if (part == 0) { face.eye = number; face.eyeX = x; face.eyeY = y; }
+        else if (part == 1) { face.brow = number; face.browX = x; face.browY = y; }
+        else { face.mouth = number; face.mouthX = x; face.mouthY = y; }
+        if (GUI.changed) preview.SetFace(face);
+
+        GUILayout.Space(6);
+        if (GUILayout.Button("できた", GUILayout.Height(40)))
+        {
+            Destroy(preview.gameObject);
+            preview = null;
+        }
         GUILayout.EndArea();
     }
 }

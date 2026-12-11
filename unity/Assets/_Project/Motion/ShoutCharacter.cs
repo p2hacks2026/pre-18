@@ -27,6 +27,9 @@ public class ShoutCharacter : MonoBehaviour
     // Tポーズの時の状態（キャラの向きを基準にした値）
     class Rest { public Transform t; public Quaternion rotation, local; public Vector3 direction; }
 
+    class FacePart { public Renderer renderer; public string kind; public int side; public Vector3 rest, right, up; }
+    List<FacePart> faceParts;
+
     Rest hips, spine;
     Transform leftFoot, rightFoot;
     Vector3 hipsPosition;      // Tポーズの時の腰の位置（localPosition）
@@ -91,6 +94,55 @@ public class ShoutCharacter : MonoBehaviour
         foreach (var r in GetComponentsInChildren<Renderer>())
             foreach (var m in r.materials)
                 if (!m.name.StartsWith("eye") && !m.name.StartsWith("brow") && !m.name.StartsWith("mouth")) m.color = color;
+    }
+
+    // 顔：パーツの画像と位置を、本人が登録した内容にする
+    public void SetFace(Face face)
+    {
+        face ??= new Face();
+        if (faceParts == null) FindFaceParts(); // 動き出す前（Tポーズ）の位置を覚える
+        var block = new MaterialPropertyBlock();
+        foreach (var part in faceParts)
+        {
+            var (folder, name, number, x, y) = part.kind switch
+            {
+                "eye" => ("Eyes", "eye", face.eye, face.eyeX * part.side, face.eyeY),     // 左右は「間隔」
+                "brow" => ("Brows", "brow", face.brow, face.browX * part.side, face.browY),
+                _ => ("Mouths", "mouth", face.mouth, face.mouthX, face.mouthY),
+            };
+            var texture = Resources.Load<Texture2D>($"Face/{folder}/{name}_{number}");
+            if (texture != null)
+            {
+                block.SetTexture("_BaseMap", texture);
+                part.renderer.SetPropertyBlock(block);
+            }
+            // サーバーから来た値なので、顔からはみ出さない範囲に収める
+            part.renderer.transform.localPosition = part.rest
+                + part.right * (Mathf.Clamp(x, -Face.MaxStep, Face.MaxStep) * Face.Step)
+                + part.up * (Mathf.Clamp(y, -Face.MaxStep, Face.MaxStep) * Face.Step);
+        }
+    }
+
+    void FindFaceParts()
+    {
+        faceParts = new List<FacePart>();
+        foreach (var r in GetComponentsInChildren<Renderer>())
+        {
+            var material = r.sharedMaterial;
+            if (material == null) continue;
+            var kind = material.name.Split(' ')[0]; // 色を塗った後は「eye (Instance)」になる
+            if (kind != "eye" && kind != "brow" && kind != "mouth") continue;
+            var t = r.transform;
+            faceParts.Add(new FacePart
+            {
+                renderer = r,
+                kind = kind,
+                side = transform.InverseTransformPoint(t.position).x < 0 ? -1 : 1,
+                rest = t.localPosition,
+                right = t.parent.InverseTransformVector(transform.TransformVector(Vector3.right)),
+                up = t.parent.InverseTransformVector(transform.TransformVector(Vector3.up)),
+            });
+        }
     }
 
     public void PlayMotion(MotionData data) { motion = data; startTime = Time.time; }
