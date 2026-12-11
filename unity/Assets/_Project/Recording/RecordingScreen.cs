@@ -40,7 +40,7 @@ public class RecordingScreen : MonoBehaviour
 
         serverUrl = UserSession.ServerUrl;
         // 未登録なら、先にキャラを作る
-        if (UserSession.UserId == "" && Application.CanStreamedLevelBeLoaded("CharacterMake")) SceneManager.LoadScene("CharacterMake");
+        if (UserSession.UserId == "" && Application.CanStreamedLevelBeLoaded("CharacterMake")) SceneFade.Load("CharacterMake");
     }
 
     void OnGUI()
@@ -66,7 +66,7 @@ public class RecordingScreen : MonoBehaviour
         if (GUILayout.Button("送信", GUILayout.Height(50))) StartCoroutine(Send());
         GUI.enabled = true;
         if (sent && Application.CanStreamedLevelBeLoaded("Forest") && GUILayout.Button("広場へ", GUILayout.Height(40)))
-            SceneManager.LoadScene("Forest");
+            SceneFade.Load("Forest");
         GUILayout.EndArea();
 
         GUI.Label(new Rect(260, 285, width - 280, 60), message);
@@ -180,7 +180,7 @@ public class RecordingScreen : MonoBehaviour
             if (upload.responseCode == 404)
             {
                 UserSession.ClearUserId();
-                if (Application.CanStreamedLevelBeLoaded("CharacterMake")) SceneManager.LoadScene("CharacterMake");
+                if (Application.CanStreamedLevelBeLoaded("CharacterMake")) SceneFade.Load("CharacterMake");
             }
             yield break;
         }
