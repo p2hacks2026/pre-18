@@ -20,6 +20,8 @@ public class PlazaCrowd : MonoBehaviour
     [Serializable] class UserInfo { public string color; }
 
     readonly List<ShoutCharacter> people = new List<ShoutCharacter>();
+    Vector3 center; // 自分のキャラの出発点。この周りに並べる
+    int spot;       // 次に試す場所の番号
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Watch()
@@ -38,6 +40,8 @@ public class PlazaCrowd : MonoBehaviour
         var me = UserSession.UserId;
         if (me == "" || UserSession.ServerUrl == "") yield break;
         Debug.Log($"[Plaza] 自分の user_id：{me}");
+        var player = FindFirstObjectByType<PlayerController>();
+        if (player != null) center = player.transform.position;
         StartCoroutine(Shout());
         while (true)
         {
@@ -71,14 +75,30 @@ public class PlazaCrowd : MonoBehaviour
     {
         var model = Resources.Load<GameObject>("PlazaCharacter");
         if (model == null) { Debug.LogWarning("[Plaza] Plaza/Resources/PlazaCharacter がありません"); return; }
-        var position = Spot(people.Count);
-        // 地面の高さに合わせる
-        if (Physics.Raycast(position + Vector3.up * 50f, Vector3.down, out var hit, 100f)) position.y = hit.point.y;
-        var facing = Quaternion.LookRotation(new Vector3(-position.x, 0f, -position.z)); // 広場の中央を向く
+        Vector3 position;
+        do
+        {
+            if (spot >= 48) return; // 立てる場所が足りない
+            position = center + Spot(spot++);
+        }
+        while (!OnGround(ref position));
+        var toCenter = center - position;
+        var facing = Quaternion.LookRotation(new Vector3(toCenter.x, 0f, toCenter.z)); // 中央を向く
         var character = Instantiate(model, position, facing, transform).AddComponent<ShoutCharacter>();
         character.userId = userId;
         character.Tint(color);
         people.Add(character);
+    }
+
+    // 出発点と同じくらいの高さの地面がある所だけに立たせる（川の底・屋根の上・島の外を避ける）
+    bool OnGround(ref Vector3 position)
+    {
+        if (!Physics.Raycast(position + Vector3.up * 3f, Vector3.down, out var hit, 6f, ~0, QueryTriggerInteraction.Ignore)) return false;
+        if (Mathf.Abs(hit.point.y - center.y) > 1f) return false;
+        // 噴水やベンチなどに重なる場所は避ける
+        if (Physics.CheckCapsule(hit.point + Vector3.up * 0.7f, hit.point + Vector3.up * 1.7f, 0.5f, ~0, QueryTriggerInteraction.Ignore)) return false;
+        position = hit.point;
+        return true;
     }
 
     // 中央（自分の出る場所）を囲むように、内側の輪に8人、外側の輪に8人
