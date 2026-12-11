@@ -111,5 +111,5 @@ EFFECT_BEAM_PITCH_ST = 20.0  # 普段の声よりこれ以上（半音）高い 
 EFFECT_WAVE_SEC = 1.5  # これ以上（秒）長く叫んだ → 衝撃波。どちらでもなければ弾
 MOVE_NAME_MIN, MOVE_NAME_MAX = 3, 20  # Gemini が作る技名の文字数
 AI_TEXT_MAX = 50  # Gemini に送る「叫んだ言葉」の最大文字数
-MOVE_WORD_MAX = 8  # 技名に入れる「叫んだ言葉」の最大文字数
+MOVE_WORD_MAX = 15  # 【変更ポイント】技名に入れる「叫んだ言葉」の最大文字数
 MOVE_TRAIT_MIN = 0.15  # 声の特徴の点数が真ん中（0.5）からこれ以上離れていたら「目立つ」とみなす
