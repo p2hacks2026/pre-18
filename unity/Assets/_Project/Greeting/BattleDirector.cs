@@ -24,6 +24,7 @@ public class BattleDirector : MonoBehaviour
     public float Black { get; private set; }     // 暗転の濃さ 0〜1
     public float Flash { get; private set; }     // 白い光の濃さ 0〜1
     public BattleData Battle { get; private set; }
+    public BattleData.Fighter Shouting { get; private set; } // 技名を出している人（フォントを選ぶ）
     public int Step { get; private set; }        // 0 まだ / 1 レベル / 2 ＋気合 / 3 ＋運と合計 / 4 勝者とキロク
     public bool Finished { get; private set; }
     public bool HasNext => pending.Count > 0;
@@ -270,6 +271,7 @@ public class BattleDirector : MonoBehaviour
     void ResetStage()
     {
         ClearEffects();
+        Shouting = null;
         Flash = shake = 0f;
         if (left == null) return;
         left.transform.SetPositionAndRotation(new Vector3(-Spread, 0, 0), Quaternion.Euler(0, 135f, 0));
@@ -281,6 +283,7 @@ public class BattleDirector : MonoBehaviour
         Focus(x);
         Caption = fighter.name;
         Title = fighter.move_name;
+        Shouting = fighter;
         yield return new WaitForSeconds(0.6f);
 
         // userId は番の間だけ入れる（同じ人どうしでも、片方だけ動く）
@@ -305,6 +308,7 @@ public class BattleDirector : MonoBehaviour
         ClearEffects();
 
         Title = Caption = "";
+        Shouting = null;
         yield return new WaitForSeconds(0.3f);
     }
 
