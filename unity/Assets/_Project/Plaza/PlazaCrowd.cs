@@ -148,8 +148,9 @@ public class PlazaCrowd : MonoBehaviour
 
     public void Press(Vector2 at)
     {
-        if (people.Count == 0 || (player != null && player.StickActive)) return;
-        holdingTray = OverTray(at);
+        if (player != null && player.StickActive) return;
+        // holdingTray：ボタンや一覧の上（移動操作をさせない）
+        holdingTray = OverZoom(at) || (people.Count > 0 && OverTray(at));
         dragged = holdingTray ? TrayPerson(at) : PlacedAt(at);
         if (!holdingTray && dragged == null) return; // 何もない所は、今までどおり移動
         pressedAt = at;
@@ -229,20 +230,36 @@ public class PlazaCrowd : MonoBehaviour
 
     Person TrayPerson(Vector2 at)
     {
-        // 画面の座標（左下が原点）を、一覧の座標（左上が原点）に直す
-        var local = new Vector2((at.x - Screen.safeArea.x) / Scale, (Screen.safeArea.yMax - at.y) / Scale);
+        var local = Local(at);
         var waiting = Waiting();
         for (int i = 0; i < PerPage && page * PerPage + i < waiting.Count; i++)
             if (Item(i).Contains(local)) return waiting[page * PerPage + i];
         return null;
     }
 
+    // 画面の座標（左下が原点）を、描く座標（左上が原点・高さ 400）に直す
+    static Vector2 Local(Vector2 at) => new Vector2((at.x - Screen.safeArea.x) / Scale, (Screen.safeArea.yMax - at.y) / Scale);
+
+    // 右端の ＋（0）と −（1）のボタン
+    static Rect ZoomButton(int i) => new Rect(TrayWidth - 62f, 400f - TrayHeight - 140f + i * 60f, 54f, 54f);
+
+    static bool OverZoom(Vector2 at) => ZoomButton(0).Contains(Local(at)) || ZoomButton(1).Contains(Local(at));
+
+    // shortcut: ピンチは移動・カメラの指とぶつかるのでボタンにした。画角を変えるだけで、カメラの位置は動かない
+    public static void Zoom(float degrees)
+    {
+        var camera = Camera.main;
+        if (camera != null) camera.fieldOfView = Mathf.Clamp(camera.fieldOfView + degrees, 25f, 75f);
+    }
+
     void OnGUI()
     {
-        if (people.Count == 0) return;
         var safe = Screen.safeArea;
         GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity, new Vector3(Scale, Scale, 1));
         GUI.skin.label.fontSize = GUI.skin.button.fontSize = GUI.skin.box.fontSize = 16;
+        if (GUI.Button(ZoomButton(0), "＋")) Zoom(-8f);
+        if (GUI.Button(ZoomButton(1), "−")) Zoom(8f);
+        if (people.Count == 0) return;
 
         var tray = new Rect(0, 400f - TrayHeight, TrayWidth, TrayHeight);
         GUI.Box(tray, GUIContent.none);

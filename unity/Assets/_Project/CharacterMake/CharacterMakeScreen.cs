@@ -91,7 +91,7 @@ public class CharacterMakeScreen : MonoBehaviour
         GUILayout.BeginArea(new Rect((safe.width / scale - 440) / 2, 5, 440, 390), GUI.skin.box);
         GUI.enabled = !busy;
         GUILayout.Label("なまえ");
-        userName = GUILayout.TextField(userName, 20, GUILayout.Height(34));
+        userName = PhoneTextField.Draw("name", userName, 20, 34);
         GUILayout.Label("性別（声の判定に使います）");
         gender = GUILayout.Toolbar(gender, GenderLabels, GUILayout.Height(38));
         GUILayout.Label("いろ");
@@ -115,7 +115,7 @@ public class CharacterMakeScreen : MonoBehaviour
         GUI.enabled = !busy;
         GUILayout.Label(message);
         GUILayout.Label("接続先");
-        serverUrl = GUILayout.TextField(serverUrl);
+        serverUrl = PhoneTextField.Draw("url", serverUrl, 200, 28);
         GUI.enabled = true;
         GUILayout.EndArea();
     }
