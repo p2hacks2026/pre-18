@@ -14,9 +14,33 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   island: {fileID: 919132149155446097, guid: 380209f52a61f0c4f9176298371c983c, type: 3}
   islandPosition: {x: 12.129577, y: 0, z: 16.812477}
-  stage: {fileID: 919132149155446097, guid: 41a6056e9cb1f824dba6dbb13fe8ff59, type: 3}
-  stagePosition: {x: 41.4, y: -0.28, z: 20.6}
-  stageRotation: {x: 0, y: -87.033, z: 0}
-  stageScale: {x: 2, y: 1, z: 1}
+  venues:
+  - name: "\u91CE\u5916\u30B9\u30C6\u30FC\u30B8"
+    model: {fileID: 919132149155446097, guid: 41a6056e9cb1f824dba6dbb13fe8ff59, type: 3}
+    position: {x: 41.4, y: -0.28, z: 20.6}
+    rotation: {x: 0, y: -87.033, z: 0}
+    scale: {x: 2, y: 1, z: 1}
+    withIsland: 1
+    weight: 1
+    changeSky: 0
+    skyColor: {r: 0.3, g: 0.2, b: 0.42, a: 1}
+  - name: "\u95D8\u6280\u5834"
+    model: {fileID: 919132149155446097, guid: 8c1bbe66757b4ff43ac884cf931f78f0, type: 3}
+    position: {x: 0.13, y: 0, z: 6.81}
+    rotation: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    withIsland: 1
+    weight: 1
+    changeSky: 0
+    skyColor: {r: 0.3, g: 0.2, b: 0.42, a: 1}
+  - name: "\u9244\u9AA8\u6E21\u308A"
+    model: {fileID: 919132149155446097, guid: a59840e504ae4ddb9045e2a04914b2e0, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    withIsland: 0
+    weight: 1
+    changeSky: 1
+    skyColor: {r: 0.45, g: 0.33, b: 0.55, a: 1}
   turn: 0
   offset: {x: 0, y: 0, z: 0}

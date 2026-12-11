@@ -239,9 +239,9 @@ public class PlazaToonImporter : AssetPostprocessor
                 if (col != null) Object.DestroyImmediate(col);
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
             }
-            else if (t.name == "Forest" || t.name == "Pebbles" || t.name.StartsWith("LakeLilies") || t.name.StartsWith("LakeReeds") || t.name.StartsWith("LakeRocks"))
+            else if (t.name == "Forest" || t.name == "CityFar" || t.name == "Pebbles" || t.name.StartsWith("LakeLilies") || t.name.StartsWith("LakeReeds") || t.name.StartsWith("LakeRocks"))
             {
-                // 崖の上の森・小石・湖のかざりは飾り。当たり判定は要らない
+                // 崖の上の森・小石・湖のかざり・鉄骨渡りの遠くの街は飾り。当たり判定は要らない
                 var col = t.GetComponent<MeshCollider>();
                 if (col != null) Object.DestroyImmediate(col);
                 if (t.name == "Pebbles" || t.name == "LakeLilies") renderer.shadowCastingMode = ShadowCastingMode.Off;
