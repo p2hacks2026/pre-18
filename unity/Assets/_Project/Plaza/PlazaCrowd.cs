@@ -17,7 +17,7 @@ public class PlazaCrowd : MonoBehaviour
 
     [Serializable] class Passing_ { public string user_id; }
     [Serializable] class Passings { public Passing_[] passings; }
-    [Serializable] class UserInfo { public string color; }
+    [Serializable] class UserInfo { public string color; public Face avatar; }
 
     readonly List<ShoutCharacter> people = new List<ShoutCharacter>();
     Vector3 center; // 自分のキャラの出発点。この周りに並べる
@@ -63,15 +63,18 @@ public class PlazaCrowd : MonoBehaviour
             if (people.Count >= MaxPeople) yield break;
             if (people.Exists(c => c.userId == p.user_id)) continue;
             var color = Color.gray;
+            Face face = null;
             yield return Get($"/users/{p.user_id}", text =>
             {
-                if (ColorUtility.TryParseHtmlString(JsonUtility.FromJson<UserInfo>(text).color, out var c)) color = c;
+                var info = JsonUtility.FromJson<UserInfo>(text);
+                face = info.avatar;
+                if (ColorUtility.TryParseHtmlString(info.color, out var c)) color = c;
             });
-            Add(p.user_id, color);
+            Add(p.user_id, color, face);
         }
     }
 
-    void Add(string userId, Color color)
+    void Add(string userId, Color color, Face face)
     {
         var model = Resources.Load<GameObject>("PlazaCharacter");
         if (model == null) { Debug.LogWarning("[Plaza] Plaza/Resources/PlazaCharacter がありません"); return; }
@@ -87,6 +90,7 @@ public class PlazaCrowd : MonoBehaviour
         var character = Instantiate(model, position, facing, transform).AddComponent<ShoutCharacter>();
         character.userId = userId;
         character.Tint(color);
+        character.SetFace(face);
         people.Add(character);
     }
 
