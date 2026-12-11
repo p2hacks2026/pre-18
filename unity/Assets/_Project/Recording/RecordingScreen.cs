@@ -38,7 +38,7 @@ public class RecordingScreen : MonoBehaviour
     Texture2D cameraIcon, micIcon, headphonesIcon, helpIcon, ring;
     RectTransform shadow;    // キャラの足元の影
 
-    GUISkin skin;            // この画面だけの見た目（ほかの画面のボタンは変えない）
+    static GUISkin skin;     // この画面だけの見た目（ほかの画面のボタンは変えない）。static なのは、画面を移った後の自動の掃除で画像が消えないようにするため
 
     // 【変更ポイント】四角いボタンの色（ふつう・指を乗せた時・押した時・文字）
     static readonly Color ButtonColor = new Color(0.95f, 0.95f, 0.95f), ButtonHover = new Color(0.86f, 0.86f, 0.86f),
@@ -247,6 +247,7 @@ public class RecordingScreen : MonoBehaviour
     static GUISkin MakeSkin()
     {
         var made = Instantiate(GUI.skin);
+        made.hideFlags = HideFlags.HideAndDontSave; // シーンを移った後の「使っていない物の掃除」で消されない（消えるとボタンが暗くなる）
         var button = made.button;
         button.border = new RectOffset(10, 10, 10, 10);
         made.label.normal.textColor = made.label.hover.textColor = TextColor;
@@ -279,7 +280,7 @@ public class RecordingScreen : MonoBehaviour
     {
         const int Size = 32;
         const float Radius = 10f;
-        var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+        var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
         for (int y = 0; y < Size; y++)
             for (int x = 0; x < Size; x++)
             {

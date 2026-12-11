@@ -121,9 +121,12 @@ public class PlazaCrowd : MonoBehaviour
         var scale = player.transform.lossyScale; // 元のモデルの拡大率を打ち消して、他の人と同じ大きさにする
         body.transform.localScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z);
 
+        // 元のキャラの動きは Humanoid ではなく使えないので、Humanoid 用の歩く・走る（Starter Assets と同じ）を使う
         var animator = body.GetComponent<Animator>();
-        animator.runtimeAnimatorController = old.runtimeAnimatorController; // 歩く・走るは元のキャラと同じ動き
+        animator.runtimeAnimatorController = Resources.Load<RuntimeAnimatorController>("PlayerAnimator");
         animator.applyRootMotion = false;
+        animator.SetBool("Grounded", true);
+        animator.SetFloat("MotionSpeed", 1f);
         player.UseAnimator(animator);
         foreach (var r in player.GetComponentsInChildren<Renderer>())
             if (!r.transform.IsChildOf(body.transform)) r.enabled = false;
