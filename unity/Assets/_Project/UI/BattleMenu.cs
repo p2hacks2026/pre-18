@@ -101,7 +101,8 @@ public class BattleMenu : MonoBehaviour
 
     void Update()
     {
-        openness = Mathf.MoveTowards(openness, menuOpen ? 1f : 0f, Time.unscaledDeltaTime / OpenSec);
+        if (TitleScreen.Showing) return;   // オープニングの間は出さない（キャラの操作もオープニングが止めている）
+        openness =Mathf.MoveTowards(openness, menuOpen ? 1f : 0f, Time.unscaledDeltaTime / OpenSec);
 
         // メニューかログを開いている間・丸ボタンを押している間は、移動させない（変わった時だけ切り替える）
         var pointer = Pointer.current;
@@ -127,6 +128,7 @@ public class BattleMenu : MonoBehaviour
 
     void OnGUI()
     {
+        if (TitleScreen.Showing) return;
         var safe = Screen.safeArea;
         GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity, new Vector3(Scale, Scale, 1));
         var label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = FontSize, fontStyle = FontStyle.Bold };

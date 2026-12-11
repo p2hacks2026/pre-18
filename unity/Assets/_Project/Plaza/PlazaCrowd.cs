@@ -173,6 +173,7 @@ public class PlazaCrowd : MonoBehaviour
 
     void Update()
     {
+        if (TitleScreen.Showing) return;   // オープニング（イハ）の間は触らせない
         var pointer = Pointer.current;
         if (pointer == null) return;
         var at = pointer.position.ReadValue();
@@ -277,6 +278,7 @@ public class PlazaCrowd : MonoBehaviour
 
     void OnGUI()
     {
+        if (TitleScreen.Showing) return;   // オープニング（イハ）の間は一覧を出さない
         var safe = Screen.safeArea;
         GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity, new Vector3(Scale, Scale, 1));
         GUI.skin.label.fontSize = GUI.skin.button.fontSize = GUI.skin.box.fontSize = 16;
