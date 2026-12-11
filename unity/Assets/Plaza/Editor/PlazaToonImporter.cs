@@ -19,7 +19,7 @@ public class PlazaToonImporter : AssetPostprocessor
     public override int GetPostprocessOrder() => 100;
 
     // 数字を変えると、Plaza の FBX が自動で読み込み直される
-    public override uint GetVersion() => 20;
+    public override uint GetVersion() => 22;
 
     static bool IsPlaza(string path) => path.Replace('\\', '/').StartsWith("Assets/Plaza/");
 
@@ -27,7 +27,8 @@ public class PlazaToonImporter : AssetPostprocessor
     {
         if (!IsPlaza(assetPath)) return;
         var importer = (ModelImporter)assetImporter;
-        importer.addCollider = !assetPath.EndsWith("Pigeon.fbx");
+        importer.addCollider = !(assetPath.EndsWith("Pigeon.fbx") || assetPath.EndsWith("DecoFlowers.fbx") || assetPath.EndsWith("DecoGrass.fbx")
+                                  || assetPath.EndsWith("DecoMushrooms.fbx") || assetPath.EndsWith("SeaNessie.fbx"));   // 小さな花・草・キノコとネッシーは通りぬけられる
         importer.isReadable = assetPath.EndsWith("IslandMap.fbx");   // 川で地面をへこませるため、形を読めるようにする
         importer.importAnimation = false;
         importer.animationType = ModelImporterAnimationType.None;
@@ -111,6 +112,9 @@ public class PlazaToonImporter : AssetPostprocessor
 
         // 広場の大きな木：葉だけ少しゆれる（幹は花壇にめりこまないよう、ゆらさない）
         // 森の木の表面の柄（葉っぱ＝針葉の「へ」の字、幹＝樹皮のすじ）
+        if (name == "ForestLeaf" || name == "ForestLeafDark")
+            material.SetFloat("_WindSway", 0.2f);     // 森の木の葉も、風で少しゆれる
+
         if (name == "ForestLeaf" || name == "ForestLeafDark" || name == "ForestTrunk")
         {
             Color bc = material.GetColor("_BaseColor");
@@ -132,6 +136,24 @@ public class PlazaToonImporter : AssetPostprocessor
 
         if (name.StartsWith("BigLeaf"))
             material.SetFloat("_WindSway", 0.25f);
+
+        // すきまの小物：植えこみは広葉の柄でゆれる、花と草はよくゆれて線は細く、キノコも線は細く
+        if (name.StartsWith("BushLeaf"))
+        {
+            Color bc = material.GetColor("_BaseColor");
+            material.SetFloat("_SurfacePattern", 3f);
+            material.SetFloat("_SurfaceScale", 0.6f);
+            material.SetColor("_PatternColor", bc * 0.75f);
+            material.SetColor("_PatternLight", Color.Lerp(bc, new Color(0.9f, 1f, 0.65f), 0.5f));
+            material.SetFloat("_WindSway", 0.4f);
+        }
+        if (name.StartsWith("Flower") || name.StartsWith("TallGrass"))
+        {
+            material.SetFloat("_WindSway", name.StartsWith("TallGrass") ? 2f : 1.5f);
+            material.SetFloat("_OutlineWidth", 0.02f);
+        }
+        if (name.StartsWith("Mush"))
+            material.SetFloat("_OutlineWidth", 0.03f);
 
         // 石だたみの石と土のふちは、線を細く（小さな石がたくさんあるので）
         if (name == "Cobble" || name == "CobbleLight" || name == "CobbleGrout" || name == "PathDirt")
@@ -159,6 +181,16 @@ public class PlazaToonImporter : AssetPostprocessor
         if (!IsPlaza(assetPath)) return;
         if (assetPath.EndsWith("OutdoorStage.fbx") && root.GetComponent<PlazaStageLights>() == null)
             root.AddComponent<PlazaStageLights>();   // 遊んでいる間、ライトが自動で動く
+        if (assetPath.EndsWith("IslandMap.fbx") && root.GetComponent<PlazaWind>() == null)
+        {
+            // 島を置けば風も吹く（風の線のシェーダーもここで持たせる）
+            var wind = root.AddComponent<PlazaWind>();
+            wind.lineShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Plaza/Shaders/WindLine.shader");
+        }
+        if (assetPath.EndsWith("SeaNessie.fbx") && root.GetComponent<PlazaNessie>() == null)
+            root.AddComponent<PlazaNessie>();         // 海をゆっくり泳いで、ときどきもぐる
+        if (assetPath.EndsWith("Pigeon.fbx") && root.GetComponent<PlazaPigeon>() == null)
+            root.AddComponent<PlazaPigeon>();         // 鳩が勝手に少し歩いたり、つついたりする
         foreach (var t in root.GetComponentsInChildren<Transform>(true))
         {
             var renderer = t.GetComponent<MeshRenderer>();

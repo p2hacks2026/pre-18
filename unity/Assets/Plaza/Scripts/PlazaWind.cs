@@ -36,11 +36,13 @@ public class PlazaWind : MonoBehaviour
 
     Streak[] streaks = new Streak[0];
     Material lineMaterial;
+    static PlazaWind active;                     // 風が 2 つ置かれていても、動かすのは 1 つだけ
 
     void Reset() => lineShader = Shader.Find("Plaza/WindLine");
 
     void OnEnable()
     {
+        if (active == null) active = this;
         var shader = lineShader != null ? lineShader : Shader.Find("Plaza/WindLine");
         if (shader != null) lineMaterial = new Material(shader);
     }
@@ -51,11 +53,15 @@ public class PlazaWind : MonoBehaviour
             if (s != null && s.line != null) Destroy(s.line.gameObject);
         streaks = new Streak[0];
         if (lineMaterial != null) Destroy(lineMaterial);
+        if (active != this) return;
+        active = null;
         Shader.SetGlobalVector(WindId, Vector4.zero);
     }
 
     void Update()
     {
+        if (active == null) active = this;
+        if (active != this) return;
         var dir = new Vector3(direction.x, 0f, direction.z);
         if (dir.sqrMagnitude < 0.0001f) dir = Vector3.right;
         dir.Normalize();

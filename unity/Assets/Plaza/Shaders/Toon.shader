@@ -121,7 +121,7 @@ Shader "Plaza/Toon"
             float2 dir = dot(_PlazaWind.xy, _PlazaWind.xy) > 0.0001 ? normalize(_PlazaWind.xy) : float2(0.96, 0.29);
             float strength = 0.4 + _PlazaWind.z + _PlazaWind.w;
             float t = _Time.y;
-            float sway = (sin(t * 1.6 + dot(origin.xz, float2(0.37, 0.23))) * 0.6 + 0.5) * strength;
+            float sway = (sin(t * 1.6 + dot(origin.xz, float2(0.37, 0.23)) - dot(positionWS.xz, dir) * 0.35) * 0.6 + 0.5) * strength;   // 風上から順に波がわたる
             float flutter = sin(t * 4.3 + positionWS.x * 2.0 + positionWS.z * 1.7) * 0.15;
             float amount = _WindSway * 0.012 * h * h;
             positionWS.xz += dir * amount * sway + float2(flutter, -flutter) * amount * 0.4;
