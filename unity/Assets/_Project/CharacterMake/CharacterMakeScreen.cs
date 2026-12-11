@@ -45,16 +45,23 @@ public class CharacterMakeScreen : MonoBehaviour
     }
 
     // FastAPI の GET /users/{id} が「ユーザーがいない」と返したか（本文が {"detail":"user not found"}）
-    static bool UserMissing(UnityWebRequest request) =>
-        request.responseCode == 404 && request.downloadHandler != null
-        && (request.downloadHandler.text ?? "").Contains("\"user not found\"");
+    static bool UserMissing(UnityWebRequest request) => ServerSaidNotFound(request, "user not found");
 
-    // 叫びが未登録なら録画、登録済みなら広場
+    // FastAPI の GET /media/{id} が「まだ録画していない」と返したか（本文が {"detail":"not found"}）
+    static bool MediaMissing(UnityWebRequest request) => ServerSaidNotFound(request, "not found");
+
+    // 404 の本文が FastAPI の {"detail":"…"} の形で、その文のときだけ true。
+    // ngrok やサーバーが止まっている時の 404 は本文がちがうので false（通信できないだけと考える）
+    static bool ServerSaidNotFound(UnityWebRequest request, string detail) =>
+        request.responseCode == 404 && request.downloadHandler != null
+        && (request.downloadHandler.text ?? "").Contains($"\"detail\":\"{detail}\"");
+
+    // 叫びが未登録なら録画、登録済み（または通信できない）なら広場
     IEnumerator Proceed(string id)
     {
         using var media = Get($"/media/{id}");
         yield return media.SendWebRequest();
-        SceneFade.Load(media.responseCode == 404 ? "Recording" : "Forest");
+        SceneFade.Load(MediaMissing(media) ? "Recording" : "Forest");
     }
 
     UnityWebRequest Get(string path)
