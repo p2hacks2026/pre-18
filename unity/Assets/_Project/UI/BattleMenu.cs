@@ -47,6 +47,17 @@ public class BattleMenu : MonoBehaviour
     // 【変更ポイント】ログのパネル
     static readonly Rect Panel = new Rect(10, 90, 270, 235); // 位置と大きさ（下の一覧 y 330〜 に重ならないように）
     const int PerPage = 4;                                    // 1ページの人数
+
+    // 【変更ポイント】ログの見た目（担当：けんじ）。広場の明るい背景でも読めるよう、透けないカードにする
+    static readonly Color LogInk = new Color(0.2f, 0.2f, 0.2f);       // 縁取り・文字
+    static readonly Color LogPaper = new Color(1f, 0.97f, 0.9f);      // 枠の中
+    static readonly Color LogHeader = new Color(1f, 0.47f, 0.2f);     // 見出しの帯
+    static readonly Color LogRow = Color.white;                       // 行
+    static readonly Color LogRowHover = new Color(1f, 0.85f, 0.7f);   // 指を乗せた行
+    static readonly Color LogSub = new Color(0.45f, 0.45f, 0.45f);    // 回数と日付
+    const float LogRadius = 12f;   // 角の丸さ
+    const float LogBorder = 3f;    // 縁取りの太さ
+    const int LogFontSize = 16;    // 名前の文字の大きさ（見出し・回数は少し小さい）
     // ===================================================================
 
     readonly struct Item
@@ -175,25 +186,73 @@ public class BattleMenu : MonoBehaviour
     static void DrawCircle(Rect rect, Color color) =>
         GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, color, 0, rect.width / 2);
 
+    // ログ（担当：けんじ）：透けないカードに、見出し（人数とのべ回数）と、各行（名前・回数・最後にすれちがった日）
     void DrawLog()
     {
-        GUI.skin.button.fontSize = GUI.skin.box.fontSize = GUI.skin.label.fontSize = 16;
-        // ログ（担当：けんじ）：見出しに人数とのべ回数、各行に回数と最後にすれちがった日
         int total = 0;
         foreach (var p in list) total += p.count;
-        GUI.Box(Panel, list.Length == 0 ? "すれちがった人（選ぶと再戦）" : $"{list.Length}人・のべ{total}回（選ぶと再戦）");
-        if (list.Length == 0) { GUI.Label(new Rect(Panel.x + 10, Panel.y + 40, Panel.width - 20, 60), "まだ誰ともすれちがっていません"); return; }
+
+        // カードと見出しの帯
+        Framed(Panel, LogPaper, LogRadius);
+        var header = new Rect(Panel.x + LogBorder, Panel.y + LogBorder, Panel.width - LogBorder * 2, 30);
+        var top = LogRadius - LogBorder;
+        GUI.DrawTexture(header, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, LogHeader, Vector4.zero, new Vector4(top, top, 0, 0));
+        var title = Style(LogFontSize - 2, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+        GUI.Label(header, list.Length == 0 ? "すれちがった人" : $"{list.Length}人・のべ{total}回（選ぶと再戦）", title);
+
+        if (list.Length == 0)
+        {
+            var empty = Style(LogFontSize, LogInk, TextAnchor.MiddleCenter, FontStyle.Normal);
+            empty.wordWrap = true;
+            GUI.Label(new Rect(Panel.x + 10, Panel.y + 40, Panel.width - 20, 80), "まだ誰ともすれちがっていません", empty);
+            return;
+        }
+
+        // 各行：名前は左、回数と日付は右
+        var name = Style(LogFontSize, LogInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+        name.clipping = TextClipping.Clip;
+        var sub = Style(LogFontSize - 2, LogSub, TextAnchor.MiddleRight, FontStyle.Normal);
+        var mouse = Event.current.mousePosition;
         int pages = (list.Length + PerPage - 1) / PerPage;
         for (int i = 0; i < PerPage && page * PerPage + i < list.Length; i++)
         {
             int index = page * PerPage + i;
-            if (GUI.Button(new Rect(Panel.x + 10, Panel.y + 28 + i * 40, Panel.width - 20, 36), $"{list[index].name}　{list[index].count}回　{MonthDay(list[index].last_date)}") && !busy)
+            var row = new Rect(Panel.x + 10, Panel.y + 40 + i * 40, Panel.width - 20, 36);
+            Framed(row, row.Contains(mouse) ? LogRowHover : LogRow, 8);
+            GUI.Label(new Rect(row.x + 10, row.y, row.width - 110, row.height), list[index].name, name);
+            GUI.Label(new Rect(row.xMax - 100, row.y, 90, row.height), $"{list[index].count}回  {MonthDay(list[index].last_date)}", sub);
+            if (GUI.Button(row, GUIContent.none, GUIStyle.none) && !busy)
                 StartCoroutine(Fight(index));
         }
-        var bottom = Panel.yMax - 34;
-        if (page > 0 && GUI.Button(new Rect(Panel.x + 10, bottom, 60, 28), "◀")) page--;
-        if (page < pages - 1 && GUI.Button(new Rect(Panel.xMax - 70, bottom, 60, 28), "▶")) page++;
-        GUI.Label(new Rect(Panel.x + 105, bottom, 80, 28), $"{page + 1} / {pages}");
+
+        // ページ送り
+        var bottom = Panel.yMax - 36;
+        if (page > 0 && PageButton(new Rect(Panel.x + 10, bottom, 60, 28), "◀")) page--;
+        if (page < pages - 1 && PageButton(new Rect(Panel.xMax - 70, bottom, 60, 28), "▶")) page++;
+        GUI.Label(new Rect(Panel.x + 80, bottom, Panel.width - 160, 28), $"{page + 1} / {pages}",
+            Style(LogFontSize - 2, LogInk, TextAnchor.MiddleCenter, FontStyle.Bold));
+    }
+
+    bool PageButton(Rect rect, string text)
+    {
+        Framed(rect, rect.Contains(Event.current.mousePosition) ? LogRowHover : LogRow, 8);
+        GUI.Label(rect, text, Style(LogFontSize, LogInk, TextAnchor.MiddleCenter, FontStyle.Bold));
+        return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+    }
+
+    // 縁取り付きの角丸の四角
+    static void Framed(Rect rect, Color fill, float radius)
+    {
+        GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, LogInk, 0, radius);
+        var inner = new Rect(rect.x + LogBorder, rect.y + LogBorder, rect.width - LogBorder * 2, rect.height - LogBorder * 2);
+        GUI.DrawTexture(inner, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, fill, 0, Mathf.Max(0, radius - LogBorder));
+    }
+
+    static GUIStyle Style(int size, Color color, TextAnchor anchor, FontStyle font)
+    {
+        var style = new GUIStyle(GUI.skin.label) { fontSize = size, alignment = anchor, fontStyle = font };
+        style.normal.textColor = color;
+        return style;
     }
 
     // "2026-12-11" → "12/11"（読めなければ空）
