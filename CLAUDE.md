@@ -153,7 +153,7 @@
 - `ShoutPlayer.Play(string userId, Action onComplete)`（らいと）：そのユーザーのキャラが叫び＋モーションを再生する。広場・バトルはこれを呼ぶだけ。
 - `ShoutCharacter`（らいと）：叫ばせたいキャラ（Humanoid・Tポーズ・+Z 向き）に付けるコンポーネント。`userId` を入れると、`ShoutPlayer.Play` でそのキャラが動く（付けていないと声だけ）。
 - `ShoutCharacter.SetFace(Face face)`（らいと）：`GET /users` の `avatar` を渡すと、顔がその内容になる。
-- `Passing.PassingSender.OnPassed`（けんじ）：`static event Action<string[]>`。新しくすれちがった相手の user_id が届くと呼ばれる。バトル演出（らいと）はこれを購読する。`PassingSender` はアプリ起動時に自動で動くので、シーンに置かなくてよい。
+- `Passing.PassingSender.OnPassed`（けんじ）：`static event Action<string[]>`。新しくすれちがった相手の user_id が届くと呼ばれる。録画・キャラメイク画面にいる間は呼ばずに溜めておき、その画面を出た時にまとめて呼ぶ。バトル演出（らいと）はこれを購読する。`PassingSender` はアプリ起動時に自動で動くので、シーンに置かなくてよい。
 - `BattleDirector.Open(string[] userIds)`（らいと）：その相手と順に対戦演出を見せる。終わると元のシーンに戻る。広場の円形メニューの「ログ」（イハ `UI/BattleMenu.cs`）が再戦の後に呼ぶ。
 - すれちがった時は、`BattleNotice.Show(Action then)`（イハ `UI/BattleNotice.cs`）で「乱入者あらわる！」の演出（約2秒）を出してから演出に移る。
 - 広場のボタンは、左上の円形メニュー（イハ）にまとめる。項目・色・配置は `BattleMenu.cs` の【変更ポイント】で変える。
