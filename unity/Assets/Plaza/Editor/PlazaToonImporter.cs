@@ -19,7 +19,7 @@ public class PlazaToonImporter : AssetPostprocessor
     public override int GetPostprocessOrder() => 100;
 
     // 数字を変えると、Plaza の FBX が自動で読み込み直される
-    public override uint GetVersion() => 16;
+    public override uint GetVersion() => 20;
 
     static bool IsPlaza(string path) => path.Replace('\\', '/').StartsWith("Assets/Plaza/");
 
@@ -97,11 +97,39 @@ public class PlazaToonImporter : AssetPostprocessor
         if (material.HasProperty("_EmissionColor"))
             material.SetColor("_EmissionColor", name == "LampGlass" ? new Color(1f, 0.8f, 0.35f) * 0.6f : Color.black);
 
+        // ステージのネオン（看板・階段の線・ライトのレンズ）：自分の色で光る。線なし
+        if (name.StartsWith("Neon"))
+        {
+            if (description.TryGetProperty("DiffuseColor", out Vector4 nc))
+                material.SetColor("_EmissionColor", new Color(nc.x, nc.y, nc.z) * 1.3f);
+            material.SetFloat("_OutlineWidth", 0f);
+        }
+
         // 風でゆれる：広場の木（葉と幹）
         if (name == "Leaf" || name == "LeafDark" || name == "Bark" || name == "Reed" || name == "Cattail")
             material.SetFloat("_WindSway", 1f);
 
         // 広場の大きな木：葉だけ少しゆれる（幹は花壇にめりこまないよう、ゆらさない）
+        // 森の木の表面の柄（葉っぱ＝針葉の「へ」の字、幹＝樹皮のすじ）
+        if (name == "ForestLeaf" || name == "ForestLeafDark" || name == "ForestTrunk")
+        {
+            Color bc = material.GetColor("_BaseColor");
+            material.SetFloat("_SurfacePattern", name == "ForestTrunk" ? 2f : 1f);
+            material.SetColor("_PatternColor", bc * (name == "ForestTrunk" ? 0.72f : 0.74f));
+            material.SetColor("_PatternLight", Color.Lerp(bc, new Color(0.85f, 1f, 0.7f), 0.45f));
+        }
+
+        // 広場の大きな木：葉っぱ＝広葉の柄、幹と根＝樹皮の柄
+        if (name.StartsWith("BigLeaf") || name.StartsWith("BigBark"))
+        {
+            Color bc = material.GetColor("_BaseColor");
+            bool bark = name.StartsWith("BigBark");
+            material.SetFloat("_SurfacePattern", bark ? 2f : 3f);
+            material.SetFloat("_SurfaceScale", bark ? 0.8f : 1f);
+            material.SetColor("_PatternColor", bc * (bark ? 0.7f : 0.75f));
+            material.SetColor("_PatternLight", Color.Lerp(bc, new Color(0.9f, 1f, 0.65f), 0.5f));
+        }
+
         if (name.StartsWith("BigLeaf"))
             material.SetFloat("_WindSway", 0.25f);
 
@@ -111,6 +139,10 @@ public class PlazaToonImporter : AssetPostprocessor
 
         // 湖のハスとアシは細い・うすいので線なし
         if (name.StartsWith("Lily") || name == "Reed" || name == "Cattail")
+            material.SetFloat("_OutlineWidth", 0f);
+
+        // けもの道の土は線なし（ふちに黒い線が出ないように）
+        if (name == "TrailDirt")
             material.SetFloat("_OutlineWidth", 0f);
 
         // 小石は線なし（遠くで黒い点に見えないように）
@@ -125,6 +157,8 @@ public class PlazaToonImporter : AssetPostprocessor
     void OnPostprocessModel(GameObject root)
     {
         if (!IsPlaza(assetPath)) return;
+        if (assetPath.EndsWith("OutdoorStage.fbx") && root.GetComponent<PlazaStageLights>() == null)
+            root.AddComponent<PlazaStageLights>();   // 遊んでいる間、ライトが自動で動く
         foreach (var t in root.GetComponentsInChildren<Transform>(true))
         {
             var renderer = t.GetComponent<MeshRenderer>();
@@ -152,9 +186,23 @@ public class PlazaToonImporter : AssetPostprocessor
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 if (t.GetComponent<PlazaFish>() == null) t.gameObject.AddComponent<PlazaFish>();
             }
+            else if (t.name.StartsWith("SpotHead_") || t.name.StartsWith("FloorHead_") || t.name.StartsWith("NeonStep_"))
+            {
+                // ステージのライトの頭と階段の光る線：当たり判定なし（ライトは PlazaStageLights が動かす）
+                var col = t.GetComponent<MeshCollider>();
+                if (col != null) Object.DestroyImmediate(col);
+                if (t.name.StartsWith("NeonStep_")) renderer.shadowCastingMode = ShadowCastingMode.Off;
+            }
             else if (t.name == "CobblePatch")
             {
                 // 石だたみは地面にしく板。当たり判定なし（つまずかない）・影も落とさない
+                var col = t.GetComponent<MeshCollider>();
+                if (col != null) Object.DestroyImmediate(col);
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            else if (t.name == "AnimalTrails")
+            {
+                // けもの道は地面にしく帯。当たり判定なし・影も落とさない
                 var col = t.GetComponent<MeshCollider>();
                 if (col != null) Object.DestroyImmediate(col);
                 renderer.shadowCastingMode = ShadowCastingMode.Off;

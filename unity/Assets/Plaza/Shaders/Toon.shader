@@ -1,4 +1,4 @@
-﻿// 広場のパーツ用トゥーンシェーダー（URP）
+// 広場のパーツ用トゥーンシェーダー（URP）
 // ・光の当たる所と影を 2 色にパキッと分ける
 // ・ふちに黒い線（アウトライン）を描く
 Shader "Plaza/Toon"
@@ -16,6 +16,10 @@ Shader "Plaza/Toon"
         _OutlineColor ("Outline Color（線の色）", Color) = (0.18, 0.12, 0.12, 1)
         _OutlineWidth ("Outline Width（線の太さ）", Range(0, 0.2)) = 0.08
         _WindSway ("Wind Sway（風でゆれる量。木の葉など）", Range(0, 2)) = 0
+        [IntRange] _SurfacePattern ("Surface Pattern（表面の柄 0なし 1針葉 2樹皮 3広葉）", Range(0, 3)) = 0
+        _PatternColor ("Pattern Color（柄の色）", Color) = (0, 0, 0, 1)
+        _PatternLight ("Pattern Light（明るい柄の色）", Color) = (1, 1, 1, 1)
+        _SurfaceScale ("Surface Pattern Scale（柄の大きさ）", Range(0.3, 3)) = 1
     }
 
     SubShader
@@ -37,10 +41,73 @@ Shader "Plaza/Toon"
             float4 _OutlineColor;
             float _OutlineWidth;
             float _WindSway;
+            float _SurfacePattern;
+            float4 _PatternColor;
+            float4 _PatternLight;
+            float _SurfaceScale;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
+
+        float2 THash(float2 p)
+        {
+            p = float2(dot(p, float2(127.1, 311.7)), dot(p, float2(269.5, 183.3)));
+            return frac(sin(p) * 43758.5453);
+        }
+
+        // 表面の柄。面の向きで、横から見た平面（xy か zy）に描く。上向きの面は xz
+        float3 SurfacePattern(float3 albedo, float3 p, float3 n, float viewDist)
+        {
+            int kind = (int)_SurfacePattern;
+            if (kind == 0) return albedo;
+            float fine = saturate(1 - (viewDist - 30) / 30);              // 遠くはうすく（ちらつき防止）
+            float2 q = abs(n.x) > abs(n.z) ? p.zy : p.xy;
+            if (abs(n.y) > 0.8) q = p.xz;
+            q /= _SurfaceScale;
+            if (kind == 1)                                                 // 葉っぱ：下向きの「へ」の字（針葉）と、明るい点
+            {
+                float2 cell = float2(0.42, 0.34);
+                float2 id = floor(q / cell);
+                float2 h = THash(id);
+                float2 f = (frac(q / cell) - 0.5) * cell - (h - 0.5) * cell * 0.45;
+                float mark = 0;
+                if (h.x < 0.72)
+                {
+                    float w = 0.11;                                        // 「へ」の字の半分の幅
+                    float yLine = -abs(f.x) * 0.75 + 0.03;                 // 山形（下向きに開く）
+                    mark = step(abs(f.x), w) * step(abs(f.y - yLine), 0.022);
+                }
+                float dotm = step(0.8, THash(id + 17.3).x) * step(length(f - float2(0.07, -0.07)), 0.032);
+                albedo = lerp(albedo, _PatternColor.rgb, mark * fine);
+                albedo = lerp(albedo, _PatternLight.rgb, dotm * fine);
+            }
+            else if (kind == 3)                                            // 広葉：うろこのような葉の弧と、明るい小さな葉
+            {
+                float2 cell = float2(0.5, 0.42);
+                float2 id = floor(q / cell + float2(0.5 * fmod(floor(q.y / cell.y), 2.0), 0));   // 1 段ごとに半分ずらす
+                float2 h = THash(id);
+                float2 c = (id + 0.5 - float2(0.5 * fmod(id.y, 2.0), 0)) * cell + (h - 0.5) * cell * 0.15;
+                float2 f = q - c;
+                float r = length(f * float2(1.0, 1.15));
+                float arc = step(abs(r - 0.15), 0.024) * step(f.y, 0.02) * step(h.x, 0.8);   // 下半分の弧（葉のかたまりのふち）
+                float2 h2 = THash(id + 31.7);
+                float2 lf = f - float2(0.1, 0.09) * (h2 - 0.5) * 2.0;
+                float ca = cos(h2.x * 3.0), sa = sin(h2.x * 3.0);
+                lf = float2(lf.x * ca - lf.y * sa, lf.x * sa + lf.y * ca);
+                float leafm = step(0.55, h2.y) * step(length(lf / float2(0.07, 0.035)), 1.0);  // 小さな葉っぱ形
+                albedo = lerp(albedo, _PatternColor.rgb, arc * fine);
+                albedo = lerp(albedo, _PatternLight.rgb, leafm * fine);
+            }
+            else                                                           // 樹皮：ゆらぐ縦のすじ
+            {
+                float u = q.x / 0.15 + sin(q.y * 3.0 + floor(q.x / 0.15) * 1.7) * 0.15;
+                float line_ = step(0.8, frac(u));
+                float knot = step(0.96, THash(floor(q / float2(0.15, 0.45))).x) * step(length((frac(q / float2(0.15, 0.45)) - 0.5) * float2(0.15, 0.45)), 0.04);
+                albedo = lerp(albedo, _PatternColor.rgb, saturate(line_ + knot) * fine);
+            }
+            return albedo;
+        }
 
         // 風（PlazaWind スクリプトが入れる。xy = 向き(x,z)、z = 強さ、w = 突風。無くても少しゆれる）
         float4 _PlazaWind;
@@ -115,6 +182,8 @@ Shader "Plaza/Toon"
                                        ndl * lerp(0.4, 1.0, light.shadowAttenuation));
 
                 float3 albedo = (SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv) * _BaseColor).rgb;
+                float3 pObj = input.positionWS - UNITY_MATRIX_M._m03_m13_m23;   // モデルといっしょに動く柄
+                albedo = SurfacePattern(albedo, pObj, n, distance(input.positionWS, GetCameraPositionWS()));
                 // ライトの強さでは色を変えず、ライトの色味だけ少し写す（強いライトでも色が飛ばない）
                 float3 tint = light.color / max(max(light.color.r, light.color.g), max(light.color.b, 0.001));
                 float3 color = albedo * lerp(_ShadeColor.rgb, 1.0, lit) * lerp(1.0, tint, 0.3);
