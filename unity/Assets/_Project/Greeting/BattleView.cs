@@ -15,24 +15,29 @@ public class BattleView : MonoBehaviour
 
     void OnGUI()
     {
-        // 横向き：高さを 400 として描く
-        float scale = Screen.height / 400f;
-        GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
-        float width = Screen.width / scale;
+        // 暗転と光は、画面いっぱいに描く
+        GUI.matrix = Matrix4x4.identity;
+        var full = new Rect(0, 0, Screen.width, Screen.height);
 
         if (director.Black > 0f)
         {
             GUI.color = new Color(0, 0, 0, director.Black);
-            GUI.DrawTexture(new Rect(0, 0, width, 400), Texture2D.whiteTexture);
+            GUI.DrawTexture(full, Texture2D.whiteTexture);
             GUI.color = Color.white;
         }
 
         if (director.Flash > 0f)
         {
             GUI.color = new Color(1, 1, 1, director.Flash);
-            GUI.DrawTexture(new Rect(0, 0, width, 400), Texture2D.whiteTexture);
+            GUI.DrawTexture(full, Texture2D.whiteTexture);
             GUI.color = Color.white;
         }
+
+        // 文字とボタンは、切り欠きを避けた範囲に、高さを 400 として描く（safeArea は左下が原点）
+        var safe = Screen.safeArea;
+        float scale = safe.height / 400f;
+        GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity, new Vector3(scale, scale, 1));
+        float width = safe.width / scale;
 
         var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
         bool dark = director.Black > 0f;

@@ -163,6 +163,7 @@ MonoBehaviour:
   maxPitch: 70
   mouseSensitivity: 0.2
   stickSensitivity: 120
+  touchDegreesPerScreen: 180
   followSmooth: 10
   obstacleMask:
     serializedVersion: 2
@@ -374,6 +375,12 @@ MonoBehaviour:
   acceleration: 10
   turnSpeed: 720
   gravity: -20
+  dashDelay: 1
+  dashInput: 0.9
+  keepDashInput: 0.3
+  stickRadius: 0.1
+  deadZone: 0.15
+  showStick: 1
   cameraTransform: {fileID: 0}
   animator: {fileID: 0}
 --- !u!143 &606403698

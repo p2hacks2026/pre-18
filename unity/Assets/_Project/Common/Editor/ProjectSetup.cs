@@ -77,7 +77,7 @@ public static class ProjectSetup
         PlayerSettings.productName = "pre-18";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.p2hacks2026.pre18");
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.p2hacks2026.pre18");
-        PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.iOS.locationUsageDescription = "近くの人とのすれちがいを判定するために使います（アプリを開いている間だけ）";
         PlayerSettings.iOS.cameraUsageDescription = "叫ぶときの動きを撮影するために使います";
         PlayerSettings.iOS.microphoneUsageDescription = "叫び声を録音するために使います";
