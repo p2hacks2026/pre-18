@@ -6,7 +6,7 @@
 ```python
 from app import judge
 judge.evaluate(audio_path, text, gender, motion_path)
-# {"level": 63, "move_name": "無限のうおおお波", "spirit": 12, "effect": "wave"}
+# {"level": 63, "move_name": "無限のうおおお波", "spirit": 12, "effect": "wave", "trait": "long"}
 
 story = judge.write_story(winner, loser)   # dict は move_name, text, color
 story.replace("{A}", 勝った人の名前).replace("{B}", 負けた人の名前)
@@ -30,6 +30,7 @@ story.replace("{A}", 勝った人の名前).replace("{B}", 負けた人の名前
 - レベル：合計点 0〜1 を 1〜100 に伸ばす。
 - 気合度（Gemini が使えないとき）：言葉の勢い・抑揚・長さ。
 - 技名（Gemini が使えないとき）：声の特徴（大小・高低・長短のうち一番目立つもの）＋叫んだ言葉＋エフェクトごとの言葉。言葉の一覧は `words.py`。
+- 声の特徴（`trait`）：大小・高低・長短のうち一番目立つもの。技名の言葉とフォントに使う。
 - エフェクト：かなり高い声＝`beam`、長い声＝`wave`、それ以外＝`bullet`。
 - 声がほとんど入っていない音（雑音・無音）は、レベルと気合度が最低になる。
 - 基準値と重みはすべて `criteria.py` にある（【変更ポイント】のところ）。

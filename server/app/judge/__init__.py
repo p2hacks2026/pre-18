@@ -3,7 +3,7 @@
 らいとの routers/media.py から呼ぶ：
     from app import judge
     r = judge.evaluate(audio_path, text, gender, motion_path)
-    # {"level": int, "move_name": str, "spirit": int, "effect": str}
+    # {"level": int, "move_name": str, "spirit": int, "effect": str, "trait": str}
 けんじの routers/battles.py から呼ぶ：
     story = judge.write_story(winner, loser)   # {A}＝勝った人、{B}＝負けた人
 
@@ -47,19 +47,20 @@ def analyze(audio_path: str, text: str, gender: str, motion_path: str | None = N
 
 
 def evaluate(audio_path: str, text: str, gender: str, motion_path: str | None = None) -> dict:
-    """叫び声と動きからレベル・技名・気合度・エフェクトの種類を決める。
+    """叫び声と動きからレベル・技名・気合度・エフェクトの種類・声の特徴を決める。
 
     audio_path:  wav ファイルのパス
     text:        本人が入力した叫びの言葉
     gender:      "male" / "female" / "other"（それ以外は "other" 扱い）
     motion_path: motion.json のパス（姿勢推定に失敗した時は None → 声だけで判定）
-    返り値:       {"level": 1〜100, "move_name": str, "spirit": 0〜20, "effect": "bullet"|"beam"|"wave"}
+    返り値:       {"level": 1〜100, "move_name": str, "spirit": 0〜20, "effect": "bullet"|"beam"|"wave",
+                  "trait": "loud"|"quiet"|"high"|"low"|"long"|"short"|"normal"}（技名のフォントに使う）
     音声ファイルが読めないときは例外（soundfile.LibsndfileError など）を投げる。
     """
     r = analyze(audio_path, text, gender, motion_path)
     # 技名と気合度は Gemini に決めてもらう。使えなければ定型文のまま
     r.update(words.ai_move(text, r["effect"], r["trait"], r["scores"]) or {})
-    return {k: r[k] for k in ("level", "move_name", "spirit", "effect")}
+    return {k: r[k] for k in ("level", "move_name", "spirit", "effect", "trait")}
 
 
 def write_story(winner: dict, loser: dict) -> str:

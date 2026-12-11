@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import random
+import re
 import unicodedata
 
 from . import criteria as C
@@ -137,10 +138,23 @@ def trait(feat: dict, s: dict) -> str:
     return over if s[key] > 0.5 else under
 
 
+def _short(raw: str) -> str:
+    """技名に入れる言葉。長いときだけ、なるべく不自然にならない所で短くする。"""
+    marks = "！!？?。、.,"
+    word = raw.strip(marks)
+    if len(word) > C.MOVE_WORD_MAX:  # うおおおおお… → うおおお
+        word = re.sub(r"(.)\1{3,}", r"\1\1\1", word)
+    if len(word) > C.MOVE_WORD_MAX:  # 最初のひと区切りだけ使う
+        word = re.split(f"[{marks}]", word)[0]
+    if len(word) > C.MOVE_WORD_MAX:
+        word = word[: C.MOVE_WORD_MAX - 1] + "…"
+    return word or _NO_TEXT
+
+
 def move_name(text: str | None, effect_type: str, trait_type: str, feat: dict) -> str:
     """技名。同じ録音と言葉なら毎回同じ。録音が違えば、同じ言葉でも候補の中で変わる。"""
     raw = _clean(text, 1000)
-    word = raw.rstrip("！!？?。、.,")[: C.MOVE_WORD_MAX] or _NO_TEXT
+    word = _short(raw)
     seed = f"{raw}/{feat['duration_sec']:.2f}/{feat['loudness_db']:.2f}"
     h = hashlib.sha256(seed.encode("utf-8", "replace")).digest()
     prefixes, suffixes = _PREFIXES[trait_type], _SUFFIXES[effect_type]

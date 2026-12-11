@@ -27,6 +27,7 @@ def _fighter(user: dict) -> dict:
         "name": user["name"],
         "move_name": user["move_name"],
         "effect": user["effect"],
+        "trait": user["trait"] or "normal",
         "level": user["level"],
         "rank": next(rank for low, rank in RANKS if user["level"] >= low),
         "spirit": user["spirit"],

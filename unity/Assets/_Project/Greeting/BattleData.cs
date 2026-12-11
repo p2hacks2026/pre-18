@@ -10,7 +10,7 @@ public class BattleData
     [Serializable]
     public class Fighter
     {
-        public string user_id, name, move_name, effect, rank;
+        public string user_id, name, move_name, effect, rank, trait;
         public int level, spirit, luck, total;
     }
 }

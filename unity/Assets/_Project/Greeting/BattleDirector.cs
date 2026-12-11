@@ -24,6 +24,7 @@ public class BattleDirector : MonoBehaviour
     public float Black { get; private set; }     // 暗転の濃さ 0〜1
     public float Flash { get; private set; }     // 白い光の濃さ 0〜1
     public BattleData Battle { get; private set; }
+    public BattleData.Fighter Shouting { get; private set; } // 技名を出している人（フォントを選ぶ）
     public int Step { get; private set; }        // 0 まだ / 1 レベル / 2 ＋気合 / 3 ＋運と合計 / 4 勝者とキロク
     public bool Finished { get; private set; }
     public bool HasNext => pending.Count > 0;
@@ -146,8 +147,9 @@ public class BattleDirector : MonoBehaviour
         Title = "！";
         leftColor = LeftColor;
         rightColor = RightColor;
-        yield return LoadColor(battle.me.user_id, c => leftColor = c);
-        yield return LoadColor(battle.opponent.user_id, c => rightColor = c);
+        Face leftFace = null, rightFace = null; // 取れない時は、モデルの顔のまま
+        yield return LoadLook(battle.me.user_id, c => leftColor = c, f => leftFace = f);
+        yield return LoadLook(battle.opponent.user_id, c => rightColor = c, f => rightFace = f);
         if (left == null)
         {
             left = Spawn(-Spread, 135f);
@@ -156,6 +158,8 @@ public class BattleDirector : MonoBehaviour
         }
         left.Tint(leftColor);
         right.Tint(rightColor);
+        left.SetFace(leftFace);
+        right.SetFace(rightFace);
 
         // 遭遇：暗転して「！」
         Wide();
@@ -270,6 +274,7 @@ public class BattleDirector : MonoBehaviour
     void ResetStage()
     {
         ClearEffects();
+        Shouting = null;
         Flash = shake = 0f;
         if (left == null) return;
         left.transform.SetPositionAndRotation(new Vector3(-Spread, 0, 0), Quaternion.Euler(0, 135f, 0));
@@ -281,6 +286,7 @@ public class BattleDirector : MonoBehaviour
         Focus(x);
         Caption = fighter.name;
         Title = fighter.move_name;
+        Shouting = fighter;
         yield return new WaitForSeconds(0.6f);
 
         // userId は番の間だけ入れる（同じ人どうしでも、片方だけ動く）
@@ -305,13 +311,14 @@ public class BattleDirector : MonoBehaviour
         ClearEffects();
 
         Title = Caption = "";
+        Shouting = null;
         yield return new WaitForSeconds(0.3f);
     }
 
-    [System.Serializable] class UserInfo { public string color; }
+    [System.Serializable] class UserInfo { public string color; public Face avatar; }
 
     // 取れなければ、仮の色のまま進める
-    IEnumerator LoadColor(string userId, System.Action<Color> set)
+    IEnumerator LoadLook(string userId, System.Action<Color> setColor, System.Action<Face> setFace)
     {
         var server = UserSession.ServerUrl;
         if (server.Length == 0 || string.IsNullOrEmpty(userId)) yield break;
@@ -319,9 +326,10 @@ public class BattleDirector : MonoBehaviour
         request.SetRequestHeader("ngrok-skip-browser-warning", "true");
         request.timeout = 5;
         yield return request.SendWebRequest();
-        if (request.result == UnityWebRequest.Result.Success &&
-            ColorUtility.TryParseHtmlString(JsonUtility.FromJson<UserInfo>(request.downloadHandler.text).color, out var color))
-            set(color);
+        var info = request.result == UnityWebRequest.Result.Success
+            ? JsonUtility.FromJson<UserInfo>(request.downloadHandler.text) : null;
+        if (info != null) setFace(info.avatar);
+        if (info != null && ColorUtility.TryParseHtmlString(info.color, out var color)) setColor(color);
         else Debug.LogWarning($"[Battle] 色を取れませんでした: {request.error ?? "色が未登録"}");
     }
 
