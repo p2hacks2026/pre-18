@@ -64,6 +64,7 @@ def init_db() -> None:
                 move_name  TEXT,               -- 技名
                 spirit     INTEGER,            -- 気合度 0〜20
                 effect     TEXT,               -- bullet / beam / wave
+                trait      TEXT,               -- 一番目立つ声の特徴（loud / quiet / high / low / long / short / normal）
                 created_at TEXT NOT NULL       -- 登録日時（UTC、ISO 形式）
             );
 
@@ -150,21 +151,21 @@ def get_user(user_id: str) -> dict | None:
 
 
 def save_judge_result(
-    user_id: str, level: int, move_name: str, spirit: int, effect: str
+    user_id: str, level: int, move_name: str, spirit: int, effect: str, trait: str = "normal"
 ) -> bool:
-    """叫びの判定結果（レベル・技名・気合度・エフェクト）をユーザーに保存する。
+    """叫びの判定結果（レベル・技名・気合度・エフェクト・声の特徴）をユーザーに保存する。
 
     らいとの POST /media が judge.evaluate() の結果を渡して呼ぶ：
         r = judge.evaluate(audio_path, text, gender, motion_path)
-        db.save_judge_result(user_id, r["level"], r["move_name"], r["spirit"], r["effect"])
+        db.save_judge_result(user_id, r["level"], r["move_name"], r["spirit"], r["effect"], r["trait"])
 
     ユーザーがいれば True、いなければ False を返す。撮り直したら上書きされる。
     """
     with connect() as conn:
         cur = conn.execute(
-            "UPDATE users SET level = ?, move_name = ?, spirit = ?, effect = ?"
+            "UPDATE users SET level = ?, move_name = ?, spirit = ?, effect = ?, trait = ?"
             " WHERE user_id = ?",
-            (level, move_name, spirit, effect, user_id),
+            (level, move_name, spirit, effect, trait, user_id),
         )
     conn.close()
     return cur.rowcount == 1
