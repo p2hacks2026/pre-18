@@ -226,6 +226,7 @@ public class RecordingScreen : MonoBehaviour
         if (PressButton.Text(new Rect(left + width / 2 + 4, 358, width / 2 - 12, 34), "いいえ"))
         {
             ShoutPlayer.Stop();
+            player.Pause();
             playing = false;
             result = null;
             message = "セリフや声を変えて送り直すと、技名も変わります（今は前の技のままです）";
@@ -346,7 +347,22 @@ public class RecordingScreen : MonoBehaviour
         if (character == null) return;
         character.userId = UserSession.UserId;
         playing = true;
-        ShoutPlayer.Play(UserSession.UserId, () => playing = false);
+        StartCoroutine(PlayWithVideo());
+    }
+
+    // 判定の後：キャラの再現と、撮った映像（左の枠）を同時に流して、見比べられるようにする（まっちゃん）
+    IEnumerator PlayWithVideo()
+    {
+        if (videoPath != null) yield return Prepare(); // 先に映像を読み込んでおく
+        ShoutPlayer.Play(UserSession.UserId, () =>
+        {
+            playing = false;
+            if (result != null) player.Pause(); // 終わった所で止めておく
+        });
+        if (videoPath == null || !player.isPrepared) yield break;
+        // 声と動きはサーバーから読むので、キャラが動き出すのを待ってから映像も流す
+        for (float t = 0; playing && !character.Playing && t < 15f; t += Time.deltaTime) yield return null;
+        if (character.Playing) player.Play();
     }
 
     void Record()
