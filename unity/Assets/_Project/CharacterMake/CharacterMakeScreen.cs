@@ -163,6 +163,9 @@ public class CharacterMakeScreen : MonoBehaviour
     {
         var model = Resources.Load<GameObject>("PlazaCharacter");
         if (model == null) { message = "キャラのモデルがありません"; return; }
+        // キャラの正面（カメラの側）から照らす。シーンの太陽は後ろからで、顔や体が黒っぽく見えるため（まっちゃん。録画画面と同じ）
+        var sun = FindFirstObjectByType<Light>();
+        if (sun != null) sun.transform.rotation = Quaternion.Euler(35f, 200f, 0f);
         preview = Instantiate(model, Vector3.zero, Quaternion.identity).AddComponent<ShoutCharacter>(); // +Z を向いて立つ
         Paint();
         preview.SetFace(face);
