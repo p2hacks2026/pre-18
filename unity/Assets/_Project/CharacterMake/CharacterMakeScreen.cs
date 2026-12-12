@@ -381,7 +381,9 @@ public class CharacterMakeScreen : MonoBehaviour
         foreach (var state in new[] { style.normal, style.hover, style.focused, style.active, style.onNormal, style.onHover, style.onFocused, style.onActive })
         {
             state.background = null;
+#if UNITY_EDITOR // エディタ専用の命令。スマホ用のビルドではエラーになる
             state.scaledBackgrounds = new Texture2D[0];
+#endif
             state.textColor = Ink;
         }
         return styles[key] = style;
