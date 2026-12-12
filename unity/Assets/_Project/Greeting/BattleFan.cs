@@ -29,7 +29,7 @@ public class BattleFan : MonoBehaviour
     string bubble;                   // 頭の上のふきだし（がんばれコールの間）
     float bubbleStart, bubbleUntil;
 
-    // 頭の上にふきだしを出して、その間は大きく跳ねる
+    /// <summary>頭の上にふきだしを出して、その間は大きく跳ねる</summary>
     public void Shout(string text, float delay, float seconds)
     {
         bubble = text;
@@ -44,7 +44,7 @@ public class BattleFan : MonoBehaviour
     };
     float offerUntil;
 
-    // この秒数、両手を上げて元気を送る
+    /// <summary>この秒数、両手を上げて元気を送る</summary>
     public void Give(float seconds) => offerUntil = Time.time + seconds;
 
     bool Giving => Time.time < offerUntil;
@@ -79,7 +79,7 @@ public class BattleFan : MonoBehaviour
         if (top - at.y > 0.3f) height = top - at.y;
     }
 
-    // 衝撃を受ける。center は衝撃の中心、power は BattleDirector.Impact の強さ
+    /// <summary>衝撃を受ける。center は衝撃の中心、power は BattleDirector.Impact の強さ</summary>
     public void Hit(Vector3 center, float power)
     {
         if (flying) return;
@@ -93,7 +93,7 @@ public class BattleFan : MonoBehaviour
             float k = s.audienceFlyPower * (0.8f + 0.4f * Mathf.Repeat(phase, 1f));
             velocity = away * k + Vector3.up * k * 1.1f;
             spin = new Vector3(-600f, 200f * Mathf.Sign(away.x), 300f);
-            BattleBoom.Spawn(transform.position + Vector3.up * height * 0.5f, color, 0.6f);   // アニメ調の爆発
+            BattleBoom.Spawn(transform.position + Vector3.up * height * 0.5f, color, 0.6f);   // アニメ調の爆発（イハ）
         }
         else stagger += away * power * 1.2f;   // よろける（あとで元の場所にもどる）
     }

@@ -51,7 +51,7 @@ public class CharacterScan : MonoBehaviour
 
     struct Leaf { public Vector2 at, velocity; public float angle, spin, size, wobble; public Color color; }
 
-    // 分析の演出を始める（キャラが無くても、枠と音だけは出す）
+    /// <summary>分析の演出を始める（キャラが無くても、枠と音だけは出す）</summary>
     public static void Begin(GameObject character, AudioClip voice)
     {
         if (instance != null) Destroy(instance.gameObject);
@@ -59,10 +59,10 @@ public class CharacterScan : MonoBehaviour
         instance.Setup(character != null ? character.transform : null, voice);
     }
 
-    // すぐ消す（失敗した時など）
+    /// <summary>すぐ消す（失敗した時など）</summary>
     public static void End(bool ok) => instance?.StartCoroutine(instance.Ending(ok ? 30 : 0, ok));
 
-    // 判定のレベルで終わり方を変えて、終わるまで待つ。level が 0 以下なら（分からない時）ふつうに終わる
+    /// <summary>判定のレベルで終わり方を変えて、終わるまで待つ。level が 0 以下なら（分からない時）ふつうに終わる</summary>
     public static IEnumerator Finish(bool ok, int level)
     {
         if (instance == null || instance.ending) yield break;

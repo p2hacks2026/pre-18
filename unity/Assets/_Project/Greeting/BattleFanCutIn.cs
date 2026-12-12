@@ -44,7 +44,7 @@ public class BattleFanCutIn : MonoBehaviour
         if (instance != null) { instance.Clear(); instance.StopLiveVoices(); instance.liveUntil = 0f; }
     }
 
-    // ---- 島からの中継：左上に LIVE の文字を出して、映っている人の声を一斉に流す（枠は出さない） ----
+    // ---- 島からの中継（イハ）：左上に LIVE の文字を出して、映っている人の声を一斉に流す（枠は出さない） ----
     string liveText;
     float liveStart, liveUntil;
     readonly List<AudioSource> liveVoices = new List<AudioSource>();

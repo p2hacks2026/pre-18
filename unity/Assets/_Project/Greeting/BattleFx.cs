@@ -20,7 +20,7 @@ public static class BattleFx
         }
     }
 
-    // 光る球（SkillEffectGlow）。soft はふちのぼかし、noise は模様の量
+    /// <summary>光る球（SkillEffectGlow）。soft はふちのぼかし、noise は模様の量</summary>
     public static MeshRenderer Ball(Transform parent, Color c, bool additive, float soft, float noise, int order = 0)
     {
         var go = new GameObject("Ball", typeof(MeshFilter), typeof(MeshRenderer));
@@ -41,7 +41,7 @@ public static class BattleFx
 
     public static void SetColor(MeshRenderer ball, Color c) => ball.sharedMaterial.SetColor("_Color", c);
 
-    // 粒（SkillEffectParticle）。star が大きいほど星形。出すのは Emit だけ
+    /// <summary>粒（SkillEffectParticle）。star が大きいほど星形。出すのは Emit だけ</summary>
     public static ParticleSystem Particles(Transform parent, bool additive, float star, int max, float gravity, bool stretch)
     {
         var go = new GameObject("Particles", typeof(ParticleSystem));

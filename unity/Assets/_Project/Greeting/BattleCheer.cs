@@ -87,7 +87,7 @@ public class BattleCheer : MonoBehaviour
         return 1f + 2.7f * Mathf.Pow(t - 1f, 3f) + 1.7f * Mathf.Pow(t - 1f, 2f);
     }
 
-    // 白い丸いふきだし（こげ茶のふち）。center は画面の位置、size は文字の大きさ（ピクセル）
+    /// <summary>白い丸いふきだし（こげ茶のふち）。center は画面の位置、size は文字の大きさ（ピクセル）</summary>
     public static void Bubble(Vector2 center, string text, float scale, float alpha, float size)
     {
         if (scale <= 0.01f || alpha <= 0.01f || string.IsNullOrEmpty(text)) return;

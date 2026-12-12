@@ -5,32 +5,37 @@ using UnityEngine.InputSystem;
 using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
 
-// 担当：イハ。起動した時のオープニング。島の上に重ねて出す。
-// 村人が歩き回る中をカメラが島のあちこちを映して、ロゴと TAP TO START。
-// タップしたら、初回はキャラ作りへ、登録済みなら島へ（叫びがまだなら録画へ）。
-// 出ている間は Showing が true で、プレイヤーの操作やメニューは止まる。
+// 担当：イハ。アプリを起動した時のオープニング（タイトル）。
+// 広場（Forest）の上に重ねて出す：島の村人が歩き回る中、カメラが島のいろいろな場所を順に映し、ロゴが出る。
+// 「TAP TO START」でタップすると：
+//   ・初回（まだ登録していない）… 暗転してキャラメイク（名前などの登録）へ
+//   ・登録済み … 暗転して、そのまま広場の操作にもどる（叫びをまだ録っていなければ録画画面へ）
+// 暗転は SceneFade（ほかの画面の切りかえと同じ）。
+// アプリを起動して最初に開いた画面が Forest の時だけ出る（シーンには置かない。2 回目以降は出ない）。
+// 出ている間は、キャラの操作・カメラの操作・広場のメニューと一覧を止める（TitleScreen.Showing を見る）。
 public class TitleScreen : MonoBehaviour
 {
     // ===================================================================
     // 【変更ポイント】
+    // ===================================================================
     const string SceneName = "Forest";
-    const int VillagerCount = 10;
-    const float WanderRadius = 7f;
-    const float ShotSec = 6f;        // 1 か所を映す時間
-    const float ShotTurn = 28f;      // その間にカメラが回る角度
-    const float CutSec = 0.35f;      // 場所を変える時の暗転
-    const float LogoDelay = 0.8f;
-    const float LogoPopSec = 0.6f;
-    const float LogoWidth = 0.62f;   // 画面の幅に対して
-    const float LogoMaxHeight = 0.6f;
-    const float LogoCenterY = 0.38f;
-    const float CameraFov = 45f;
-    // 映す場所（シーンの中の名前）。見つからない物は飛ばす
+    const int VillagerCount = 10;         // 歩き回る村人の数
+    const float WanderRadius = 7f;        // 村人が歩き回る広さ（出てきた場所からの半径 m）
+    const float ShotSec = 6f;             // 1 か所を映す長さ（秒）
+    const float ShotTurn = 28f;           // 1 か所を映す間に、カメラがまわりを回る角度（度）
+    const float CutSec = 0.35f;           // 場所を変える時に、暗くなる・明るくなる長さ（秒）
+    const float LogoDelay = 0.8f;         // ロゴが出るまで（秒）
+    const float LogoPopSec = 0.6f;        // ロゴが出てくる動きの長さ（秒）
+    const float LogoWidth = 0.62f;        // ロゴの幅（画面の幅に対して）
+    const float LogoMaxHeight = 0.6f;     // ロゴの高さの上限（画面の高さに対して）
+    const float LogoCenterY = 0.38f;      // ロゴのまん中の高さ（画面の上から）
+    const float CameraFov = 45f;          // オープニング中のカメラの画角
+    // 島の中で映す場所（シーンの中の名前）。上から順に映す。無い名前は飛ばす
     static readonly string[] Spots =
     {
         "Fountain", "ClockTower", "OutdoorStage", "BigTree", "ClarkStatue", "Stall", "SeaTorii", "SeaShrineHall", "LanternStand",
     };
-    // キャラ作りと同じ 12 色
+    // 村人の色（キャラメイクと同じ 12 色）
     static readonly string[] Colors =
     {
         "#2E8FE6", "#F04A3F", "#8CD43A", "#FFDA2E", "#A050E0", "#FF6FAE",
@@ -39,11 +44,11 @@ public class TitleScreen : MonoBehaviour
     static readonly Color Ink = new Color32(0x1A, 0x14, 0x10, 0xFF);
     // ===================================================================
 
+    // オープニングを出している間 true。広場のメニュー・一覧はこれを見て、出ている間は何もしない
     public static bool Showing { get; private set; }
-    static bool launched;
-    static bool openOnLoad;
+    static bool launched;   // アプリを起動して最初の画面を見たか
 
-    // 歩き回りは PlazaWalker に任せる
+    // 村人：歩く・立ち止まる・会話するのは PlazaWalker（広場の人と同じ動き）
     class Villager { public Transform body; }
 
     struct Shot { public Vector3 center; public float size; }
@@ -55,15 +60,16 @@ public class TitleScreen : MonoBehaviour
     Camera cam;
     float keepFov;
     Texture2D logo;
-    AudioClip startClip;
+    AudioClip startClip;    // スタートの音（タップの音の代わりに鳴らす）
     Font font;
-    float since;
-    float cover;      bool starting, finished;
+    float since;            // オープニングを出してからの秒
+    float cover;            // 場所を変える時の暗さ 0〜1
+    bool starting, finished;
     bool checkDone;
-    string next = "";     // タップした後に行くシーン。空ならこのまま島
+    string next = "";       // タップした後に行く画面（"" = このまま広場）
     string status = "";
 
-    // Domain Reload がオフでも Play のたびに最初から
+    // エディタで Domain Reload がオフでも、Play のたびに最初から
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
@@ -71,7 +77,9 @@ public class TitleScreen : MonoBehaviour
         launched = false;
     }
 
-    // メニューの「タイトルへ」。島を読み直してオープニングをもう一度出す
+    // 広場のメニューの「タイトルへ」：暗転して広場を読み直し、オープニングをもう一度出す（イハ）
+    static bool openOnLoad;
+
     public static void Open()
     {
         if (Showing || SceneFade.Busy) return;
@@ -124,7 +132,7 @@ public class TitleScreen : MonoBehaviour
 
     void OnDestroy()
     {
-        // 途中で消えても操作は元にもどす
+        // 別の画面へ移る時など、途中で消えても操作を元にもどす
         Showing = false;
         if (player != null) player.enabled = true;
         if (follow != null) follow.enabled = true;
@@ -132,17 +140,26 @@ public class TitleScreen : MonoBehaviour
         foreach (var v in villagers) if (v.body != null) Destroy(v.body.gameObject);
     }
 
-    // タップした後の行き先を、裏で先に調べておく
+    // ===================================================================
+    //  タップした後の行き先（裏で先に調べておく）
+    // ===================================================================
+
     IEnumerator Check()
     {
+#if UNITY_EDITOR
+        // エディタでは、登録や録画の画面へは飛ばさず、そのまま島に入る（デバッグ用。登録は CharacterMake のシーンを直接開く）
+        checkDone = true;
+        yield break;
+#endif
+#pragma warning disable CS0162 // エディタでは上で抜けるので、ここから下は届かない
         var id = UserSession.UserId;
-        if (id == "") { next = "CharacterMake"; checkDone = true; yield break; }
+        if (id == "") { next = "CharacterMake"; checkDone = true; yield break; }   // 初回：登録へ
         if (UserSession.ServerUrl == "") { checkDone = true; yield break; }
 
         using (var user = Get($"/users/{id}"))
         {
             yield return user.SendWebRequest();
-            // サーバーが「いない」と言った時だけ登録し直す。つながらないだけなら島へ
+            // サーバーが「いない」と言った時だけ登録し直す（つながらないだけの時は、そのまま広場へ）
             if (CharacterMakeScreen.UserMissing(user))
             {
                 UserSession.ClearUserId();
@@ -154,7 +171,7 @@ public class TitleScreen : MonoBehaviour
         using (var media = Get($"/media/{id}"))
         {
             yield return media.SendWebRequest();
-            if (CharacterMakeScreen.MediaMissing(media)) next = "Recording";
+            if (CharacterMakeScreen.MediaMissing(media)) next = "Recording";   // 叫びがまだ
         }
         checkDone = true;
     }
@@ -167,7 +184,7 @@ public class TitleScreen : MonoBehaviour
         return request;
     }
 
-    // シーンが変わっても最後まで鳴るように、消えないオブジェクトで鳴らす
+    // スタートの音：次の画面へ移っても最後まで鳴るよう、消えない入れものに入れて鳴らす
     void PlayStart()
     {
         if (startClip == null) return;
@@ -194,9 +211,9 @@ public class TitleScreen : MonoBehaviour
         float waited = 0;
         while (!checkDone && waited < 12f) { status = "LOADING..."; waited += Time.deltaTime; yield return null; }
         status = "";
-        if (next != "") { SceneFade.Load(next); yield break; }
+        if (next != "") { SceneFade.Load(next); yield break; }   // 登録・録画の画面へ（ここは画面ごと消える）
 
-        // 島へ。暗いうちにカメラと操作を元にもどす
+        // 広場の操作へ：暗転している間に、カメラとキャラの操作を元にもどす
         yield return SceneFade.Conceal();
         finished = true;
         Showing = false;
@@ -209,12 +226,14 @@ public class TitleScreen : MonoBehaviour
         Destroy(gameObject);
     }
 
-    // ---- カメラ：島のあちこちを回りながら映す ----
+    // ===================================================================
+    //  カメラ：島のいろいろな場所を、ゆっくり回りながら映す
+    // ===================================================================
 
     void FindShots()
     {
         var center = player != null ? player.transform.position : Vector3.zero;
-        shots.Add(new Shot { center = center, size = 16f });   // 最初は広場全体
+        shots.Add(new Shot { center = center, size = 16f });   // 最初は広場の全体
 
         var all = new List<Transform>();
         foreach (var root in SceneManager.GetActiveScene().GetRootGameObjects())
@@ -241,7 +260,7 @@ public class TitleScreen : MonoBehaviour
             float height = Mathf.Clamp(shot.size * 0.45f, 2.5f, 10f);
             var look = shot.center + Vector3.up * Mathf.Min(shot.size * 0.1f, 1.5f);
             float sign = Random.value < 0.5f ? -1f : 1f;
-            // 回っている間ずっと物にさえぎられない向きを探す。だめならその分近づく
+            // 回る間ずっと、間に物が入らない向きを選ぶ（入る時は、その分だけ近づける）
             float best = -1, start = 0;
             for (int k = 0; k < 12; k++)
             {
@@ -260,6 +279,7 @@ public class TitleScreen : MonoBehaviour
                 float k = t / ShotSec;
                 var pos = Place(look, start + sign * ShotTurn * k, useDist, useHeight);
                 cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos));
+                // 場所の変わり目だけ、少し暗くする（最初の場所は暗くせずに見せる）
                 float fadeIn = i == 0 ? 0f : Mathf.Clamp01(1f - t / CutSec);
                 float fadeOut = Mathf.Clamp01(1f - (ShotSec - t) / CutSec);
                 cover = Mathf.Max(fadeIn, fadeOut);
@@ -268,7 +288,7 @@ public class TitleScreen : MonoBehaviour
         }
     }
 
-    // look のまわりのカメラ位置。地面にはもぐらせない
+    // look を中心に、角度 deg・距離 dist・高さ height の所（地面より下にはしない）
     static Vector3 Place(Vector3 look, float deg, float dist, float height)
     {
         var pos = look + Quaternion.Euler(0f, deg, 0f) * Vector3.back * dist + Vector3.up * height;
@@ -277,7 +297,7 @@ public class TitleScreen : MonoBehaviour
         return pos;
     }
 
-    // look から pos までの見通しのよさ（1 = 何もない）
+    // look から pos までのうち、物にぶつからずに見通せる割合（1 = 全部見える）
     static float Clear(Vector3 look, Vector3 pos)
     {
         var dir = pos - look;
@@ -286,13 +306,15 @@ public class TitleScreen : MonoBehaviour
         return 1f;
     }
 
-    // ---- 村人 ----
+    // ===================================================================
+    //  村人：いろいろな色と顔で、島の中を歩き回る（オープニングの間だけ）
+    // ===================================================================
 
     void SpawnVillagers()
     {
         var model = Resources.Load<GameObject>("PlazaCharacter");
         if (model == null) return;
-        // 半分は広場、残りは映す場所のまわり
+        // 半分は広場、残りは映す場所のまわりに出す
         var centers = new List<Vector3>();
         foreach (var s in shots) centers.Add(s.center);
         for (int i = 0; i < VillagerCount; i++)
@@ -300,7 +322,7 @@ public class TitleScreen : MonoBehaviour
             var around = i < VillagerCount / 2 || centers.Count < 2 ? centers[0] : centers[1 + i % (centers.Count - 1)];
             if (!Spawn(around, 12f, out var spot)) continue;
             var body = Instantiate(model, spot, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
-            var look = body.AddComponent<ShoutCharacter>();   // 色と顔を付けるためだけ
+            var look = body.AddComponent<ShoutCharacter>();   // 色と顔を付けるためだけに使う
             if (ColorUtility.TryParseHtmlString(Colors[Random.Range(0, Colors.Length)], out var c)) look.Tint(c);
             look.SetFace(new Face { eye = Random.Range(0, Face.Eyes), brow = Random.Range(0, Face.Brows), mouth = Random.Range(0, Face.Mouths) });
             look.enabled = false;
@@ -309,7 +331,7 @@ public class TitleScreen : MonoBehaviour
         }
     }
 
-    // around のまわりで立てる地面を探す
+    // around のまわり radius の中で、人が立てる地面を探す（高さはどこでもよい）
     static bool Spawn(Vector3 around, float radius, out Vector3 point)
     {
         for (int k = 0; k < 20; k++)
@@ -320,17 +342,19 @@ public class TitleScreen : MonoBehaviour
         point = around;
         return false;
     }
-
-    // ---- 画面 ----
+    // ===================================================================
+    //  画面：ロゴ・TAP TO START
+    // ===================================================================
 
     void OnGUI()
     {
         if (finished) return;
-        GUI.depth = -100;   // SceneFade の下、ほかの UI の上
+        GUI.depth = -100;                                  // 暗転（SceneFade）より下、ほかの画面より上
         var safe = Screen.safeArea;
         float sw = Screen.width, sh = Screen.height;
         var screen = new Rect(0, 0, sw, sh);
 
+        // 場所を変える時の暗さ
         if (cover > 0.001f)
         {
             GUI.color = new Color(0, 0, 0, cover);
@@ -338,7 +362,7 @@ public class TitleScreen : MonoBehaviour
             GUI.color = Color.white;
         }
 
-        // ロゴがぽんと出る
+        // ロゴ：上のまん中に、ぽんと大きくなって出る。
         float t = Mathf.Clamp01((since - LogoDelay) / LogoPopSec);
         if (logo != null && t > 0)
         {
@@ -353,12 +377,14 @@ public class TitleScreen : MonoBehaviour
             GUI.color = Color.white;
         }
 
+        // TAP TO START：下のまん中で、ゆっくり点滅
         if (since > LogoDelay + LogoPopSec)
         {
             int size = Mathf.RoundToInt(safe.height * 0.065f);
             var text = status != "" ? status : "TAP TO START";
             var style = new GUIStyle { font = font, fontSize = size, alignment = TextAnchor.MiddleCenter };
             float blink = status != "" ? 1f : 0.55f + 0.45f * Mathf.Cos((since - LogoDelay - LogoPopSec) * 3.2f);
+            // ロゴの下のまん中（後ろにわくは付けない。字の黒いふちだけで見せる）
             var r = new Rect(safe.x + safe.width * 0.2f, (sh - safe.yMax) + safe.height * 0.8f, safe.width * 0.6f, size * 1.6f);
             float o = Mathf.Max(2f, size * 0.07f);
             style.normal.textColor = style.hover.textColor = style.active.textColor = new Color(Ink.r, Ink.g, Ink.b, blink);
@@ -367,10 +393,10 @@ public class TitleScreen : MonoBehaviour
                 float a = k * Mathf.PI / 4;
                 GUI.Label(new Rect(r.x + Mathf.Cos(a) * o, r.y + Mathf.Sin(a) * o, r.width, r.height), text, style);
             }
-            style.normal.textColor = style.hover.textColor = style.active.textColor = new Color(0.91f, 0.85f, 0.24f, blink);   // ロゴの黄色
+            style.normal.textColor = style.hover.textColor = style.active.textColor = new Color(0.91f, 0.85f, 0.24f, blink);   // ロゴと同じ、落ち着いた黄色
             GUI.Label(r, text, style);
         }
 
-        GUI.Button(screen, GUIContent.none, GUIStyle.none);   // 下のボタンを押させない
+        GUI.Button(screen, GUIContent.none, GUIStyle.none);   // 下の画面のボタンを押せないようにする
     }
 }

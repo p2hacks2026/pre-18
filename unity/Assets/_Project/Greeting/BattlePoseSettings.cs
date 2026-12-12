@@ -4,7 +4,7 @@ using UnityEngine;
 // Assets/_Project/Greeting/Resources/BattlePoseSettings を Project で選ぶと、Inspector で変えられる。
 // 再生中に変えても、その場で効く（作り方 B・C は、次に叫んだ人から）。
 
-// ポーズの作り方
+/// <summary>ポーズの作り方</summary>
 public enum PoseMode
 {
     [InspectorName("今までどおり（ポーズなし）")] Off,
@@ -16,7 +16,7 @@ public enum PoseMode
 [CreateAssetMenu(menuName = "XCLAIM/Battle Pose Settings", fileName = "BattlePoseSettings")]
 public class BattlePoseSettings : ScriptableObject
 {
-    // A：決めたポーズの形。位置は「直立した時の、体の中心の足元」から見た値（x 外側・y 上・z 前、おおよそメートル）。右側は左右反転
+    /// <summary>A：決めたポーズの形。位置は「直立した時の、体の中心の足元」から見た値（x 外側・y 上・z 前、おおよそメートル）。右側は左右反転</summary>
     [System.Serializable]
     public class Shape
     {
@@ -70,7 +70,7 @@ public class BattlePoseSettings : ScriptableObject
         hand = new Vector3(0.48f, 1.48f, 0.42f), elbow = new Vector3(0.4f, 1.42f, 0.16f),
     };
 
-    // その技の種類の発射の形（試作がオフ・知らない種類なら Fire Shape）
+    /// <summary>その技の種類の発射の形（試作がオフ・知らない種類なら Fire Shape）</summary>
     public Shape FireShapeFor(string effect)
     {
         if (!fireByEffect) return fireShape;
@@ -105,7 +105,7 @@ public class BattlePoseSettings : ScriptableObject
 
     static BattlePoseSettings loaded;
 
-    // Resources の設定。無ければ、ここに書いた初めの値で動く
+    /// <summary>Resources の設定。無ければ、ここに書いた初めの値で動く</summary>
     public static BattlePoseSettings Current
     {
         get

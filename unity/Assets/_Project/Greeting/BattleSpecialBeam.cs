@@ -2,9 +2,11 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.Video;
 
-// 担当：イハ。発表用の試作「3倍の必殺技」。K キーか、BattleExtrasSettings の確率をオンにした時だけ出る。
-// 15 点のまま押しこまれ → 赤く燃えて光をため → ＋150 で押し返して勝つ。流れは BattleDirector の SpecialBeam()。
-// ここには見た目と音の部品だけを置いている。
+// 担当：イハ。発表用の試作「3倍の必殺技」。
+// バトル中に K キーを押した時だけ出る（デバッグ）。ふつうのバトルでは絶対に出ない。
+// 自分は 15 点のまま押しこまれ、赤く燃えて（3倍）→ 録った叫びを流しながら光をためて放ち、＋150 して押し返して勝つ。
+// 演出中の言葉は効果音の文字だけ。その間は点数の箱も隠す。進め方は BattleDirector の SpecialBeam()。
+// やめる時は、BattleDirector の specialBeam と K キーの所、BattleView の HideScore などを消す。
 public class BattleSpecialBeam : MonoBehaviour
 {
     public const int Bonus = 150;
