@@ -63,8 +63,10 @@
 
 <img width="419" height="238" alt="image" src="https://github.com/user-attachments/assets/375bb350-f614-4a3a-87b3-b050299a20f3" />
 
-![alt text](<スクリーンショット 2026-12-12 164636.png>)
-![alt text](<スクリーンショット 2026-12-12 164617.png>)
+<img width="640" height="362" alt="スクリーンショット 2026-12-12 164636" src="https://github.com/user-attachments/assets/5b843ad9-4c2e-4d57-a3da-e22f8495c6c9" />
+
+<img width="641" height="364" alt="スクリーンショット 2026-12-12 164617" src="https://github.com/user-attachments/assets/7fcafeed-7e3c-4ee9-9901-7f45e84c3b08" />
+
 
 ## 開発体制
 
