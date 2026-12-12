@@ -24,7 +24,7 @@ public class BattleMenu : MonoBehaviour
     {
         new Item("ログ",     new Color(0.20f, 0.55f, 1.00f), OpenLog, "log"),
         new Item("叫び直す", new Color(1.00f, 0.45f, 0.20f), () => { RecordingScreen.CanGoBack = true; Go("Recording"); }, "reshout"),   // 録画画面に「もどる」を出す
-        new Item("応援を録る", new Color(0.98f, 0.62f, 0.15f), CheerRecorder.Open),   // 応援の声（叫びとは別。バトルで観客になった時に流れる）
+        new Item("応援を録る", new Color(0.98f, 0.62f, 0.15f), CheerRecorder.Open, "cheer"),   // 応援の声（叫びとは別。バトルで観客になった時に流れる）
     };
 
     // 【変更ポイント】配置と大きさ
@@ -135,7 +135,7 @@ public class BattleMenu : MonoBehaviour
         var safe = Screen.safeArea;
         GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity, new Vector3(Scale, Scale, 1));
         var label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = FontSize, fontStyle = FontStyle.Bold };
-        label.normal.textColor = TextColor;
+        label.normal.textColor = label.hover.textColor = label.active.textColor = TextColor;
 
         if (list != null) DrawLog();
 
@@ -159,7 +159,7 @@ public class BattleMenu : MonoBehaviour
                     DrawCircle(rect, items[i].color);
                     GUI.Label(rect, items[i].label, label);
                 }
-                if (menuOpen && !busy && GUI.Button(rect, GUIContent.none, GUIStyle.none))
+                if (menuOpen && !busy && PressButton.Tapped(rect))   // GUI.Button はシミュレーターで押せないため
                 {
                     menuOpen = false;
                     items[i].run();
@@ -183,7 +183,7 @@ public class BattleMenu : MonoBehaviour
             DrawCircle(main, MainColor);
             GUI.Label(main, menuOpen || list != null ? CloseLabel : MainLabel, new GUIStyle(label) { fontSize = 30 });
         }
-        if (!busy && GUI.Button(main, GUIContent.none, GUIStyle.none))
+        if (!busy && PressButton.Tapped(main))
         {
             if (list != null) list = null;   // ログを開いていたら閉じる
             else menuOpen = !menuOpen;
@@ -192,7 +192,7 @@ public class BattleMenu : MonoBehaviour
         if (notice != "") GUI.Label(new Rect(Center.x + MainSize, Center.y - 15, 300, 30), notice);
 
         // 開いている間は、何も無い所を押すと閉じる（最後に置くので、上のボタンが先に押される）
-        if ((menuOpen || list != null) && !busy && GUI.Button(new Rect(0, 0, 10000, 400), GUIContent.none, GUIStyle.none))
+        if ((menuOpen || list != null) && !busy && PressButton.Tapped(new Rect(-1000, -100, 20000, 600)))
         {
             menuOpen = false;
             list = null;
@@ -212,11 +212,11 @@ public class BattleMenu : MonoBehaviour
     static void Outlined(Rect rect, string text)
     {
         var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 14, fontStyle = FontStyle.Bold };
-        style.normal.textColor = new Color(0.15f, 0.1f, 0.05f);
+        style.normal.textColor = style.hover.textColor = style.active.textColor = new Color(0.15f, 0.1f, 0.05f);
         for (int dx = -1; dx <= 1; dx++)
             for (int dy = -1; dy <= 1; dy++)
                 if (dx != 0 || dy != 0) GUI.Label(new Rect(rect.x + dx * 1.5f, rect.y + dy * 1.5f, rect.width, rect.height), text, style);
-        style.normal.textColor = Color.white;
+        style.normal.textColor = style.hover.textColor = style.active.textColor = Color.white;
         GUI.Label(rect, text, style);
     }
 
@@ -257,7 +257,7 @@ public class BattleMenu : MonoBehaviour
             var shown = Pressed(row);   // 押している間は沈む（イハ：前は指を乗せた行が光っていた。スマホでは離した後も光ったままになるため）
             GUI.Label(new Rect(shown.x + 10, shown.y, shown.width - 110, shown.height), list[index].name, name);
             GUI.Label(new Rect(shown.xMax - 100, shown.y, 90, shown.height), $"{list[index].count}回  {MonthDay(list[index].last_date)}", sub);
-            if (GUI.Button(row, GUIContent.none, GUIStyle.none) && !busy)
+            if (PressButton.Tapped(row) && !busy)
                 StartCoroutine(Fight(index));
         }
 
@@ -273,7 +273,7 @@ public class BattleMenu : MonoBehaviour
     {
         var shown = Pressed(rect);
         GUI.Label(shown, text, Style(LogFontSize, LogInk, TextAnchor.MiddleCenter, FontStyle.Bold));
-        return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+        return PressButton.Tapped(rect);
     }
 
     // 押しこむ型の行・ボタン：下に影の台を置き、押している間だけ台の上に沈む（イハ）。描いた場所を返す
@@ -298,7 +298,7 @@ public class BattleMenu : MonoBehaviour
     static GUIStyle Style(int size, Color color, TextAnchor anchor, FontStyle font)
     {
         var style = new GUIStyle(GUI.skin.label) { fontSize = size, alignment = anchor, fontStyle = font };
-        style.normal.textColor = color;
+        style.normal.textColor = style.hover.textColor = style.active.textColor = color;
         return style;
     }
 

@@ -95,6 +95,8 @@ public class BattleDirector : MonoBehaviour
     }
     Charger leftCharge, rightCharge;
     readonly BattleAudience audience = new BattleAudience();   // 観客（イハ）
+    BattleAura leftAura, rightAura;   // 2 人のオーラ（イハ）。演出で点数を足した人だけ。足した点数が多いほど大きい
+    bool auraGone;                    // 負けて吹き飛んだ後は、もう出さない
     readonly BattleAudience island = new BattleAudience();     // 島で応援する人（イハ）。衝撃では吹き飛ばない
     System.Random dice;   // この対戦だけのサイコロ（イハ）。撮り直すまで同じ演出になる。振る順番を変えないこと
     Vector3 cameraPosition, cameraTarget, cameraBase;
@@ -286,6 +288,7 @@ public class BattleDirector : MonoBehaviour
         bool cheer = extras.cheer.Roll(dice);   // 振る順番を変えると、前に出た演出が変わるので、新しい演出は後ろに足す
         bool genki = extras.genki.Roll(dice);
         bool relay = extras.relay.Roll(dice);
+        bool seal = extras.seal.Roll(dice);
         void Draw(float tipA, float tipB, float coreSize)
         {
             mine.Fire(a, new Vector3(tipA, a.y, 0));
@@ -295,7 +298,11 @@ public class BattleDirector : MonoBehaviour
             float pressure = tipA == tipB ? Mathf.Clamp(tipA / 0.8f, -1f, 1f) : 0f;
             leftCharge.poser.push = pressure;
             rightCharge.poser.push = -pressure;
+            // 押し合いの派手な効果（イハ）：ぶつかっている間だけ
+            if (tipA == tipB && coreSize > 0f && extras.clashFx) { BattleClash.Set(new Vector3(tipA, a.y, 0), pressure); BattleClash.Boost(glow); }
+            else BattleClash.Hide();
         }
+        if (extras.clashFx) BattleClash.Begin(leftColor, rightColor);
 
         for (float t = 0; t < 0.4f; t += Time.deltaTime)
         {
@@ -341,7 +348,8 @@ public class BattleDirector : MonoBehaviour
         var you = battle.opponent;
         for (int step = 1; step <= 3; step++)
         {
-            if (step == 2 && cheer) yield return Cheer();     // ランダムの演出（イハ）
+            if (step == 1 && seal) yield return Seal();       // ランダムの演出（イハ）
+            if (step == 2 && cheer) yield return Cheer();
             if (step == 3 && genki) yield return Genki();
             if (step == 3 && awaken) yield return Awaken();
             Step = step;
@@ -497,6 +505,49 @@ public class BattleDirector : MonoBehaviour
         }
 
         // 覚醒カットイン（イハ）：押されている方（五分なら勝つ方）の顔に寄って帯と文字を出し、叫びをもう一度流す。勝ち負けは変わらない
+        // 謎の封印（イハ）：押されている方（五分なら勝つ方）の体に魔法陣が重なり、割れて、カットインで封印が解ける。大きなオーラをまとう。勝ち負けは変わらない
+        IEnumerator Seal()
+        {
+            bool leftSide = PickSide(x, won, extras.sealBonus);
+            var who = leftSide ? left : right;
+            var fighter = leftSide ? battle.me : battle.opponent;
+            var color = leftSide ? leftColor : rightColor;
+            int before = leftSide ? BonusMe : BonusOpponent;
+            Grant(leftSide, won, extras.sealBonus, "封印");
+            int given = (leftSide ? BonusMe : BonusOpponent) - before;
+            var keepPosition = cameraPosition;
+            var keepTarget = cameraTarget;
+
+            // 全身が入るように、正面ななめから寄る
+            var body = who.transform.position + Vector3.up * 1f;
+            cameraTarget = body;
+            cameraPosition = body + who.transform.forward * 1.2f + new Vector3(0f, 0.3f, -3.2f);
+            Snap();
+            BattleSeal.Play(who.transform, color, extras.sealSec);
+            for (float t = 0; t < extras.sealSec; t += Time.deltaTime)
+            {
+                Draw(x, x, 0.65f);
+                shake = t > extras.sealSec * 0.7f ? 0.03f : 0f;   // 割れる前に地面がふるえる
+                yield return null;
+            }
+
+            // 割れる：白く光って、オーラをまとい、カットイン
+            Impact(1f, 0.25f);
+            // オーラは、足した点数（＋封印）の分だけ Update で大きくなる
+            BattleCutIn.Play(extras.sealText, string.Format(extras.sealSub, fighter.name, given), color, extras.sealCutSec);
+            for (float t = 0; t < extras.sealCutSec; t += Time.deltaTime)
+            {
+                Draw(x, x, 0.65f);
+                shake = 0f;
+                yield return null;
+            }
+            cameraPosition = keepPosition;
+            cameraTarget = keepTarget;
+            Snap();
+            glow *= 1.15f;
+            Impact(0.6f, 0.15f);
+        }
+
         IEnumerator Awaken()
         {
             bool leftSide = PickSide(x, won, extras.awakenBonus);
@@ -569,6 +620,7 @@ public class BattleDirector : MonoBehaviour
         }
         Impact(1f, 0.35f);
         ClearEffects();
+        BattleClash.End();
         leftCharge.poser.Set(BattlePoser.State.None);   // 撃ち終わったら立ち姿にもどる（イハ）
         rightCharge.poser.Set(BattlePoser.State.None);
 
@@ -576,6 +628,10 @@ public class BattleDirector : MonoBehaviour
         var loser = (won ? right : left).transform;
         var home = loser.position;
         float side = Mathf.Sign(home.x);
+        BattleBoom.Spawn(home + Vector3.up * 1f, won ? rightColor : leftColor, 1.3f);   // アニメ調の爆発（イハ）
+        var loserAura = won ? rightAura : leftAura;   // 負けた人のオーラは、爆発で消える
+        if (loserAura != null) Destroy(loserAura.gameObject);
+        auraGone = true;
         for (float t = 0; t < 0.9f; t += Time.deltaTime)
         {
             loser.position = home + new Vector3(side * 5f * t, 5f * t - 4f * t * t, 0);
@@ -613,6 +669,12 @@ public class BattleDirector : MonoBehaviour
         BattleGenki.Stop();
         BattleFanCutIn.Stop();
         BattleRelay.Stop();
+        BattleSeal.Stop();
+        BattleClash.End();
+        if (leftAura != null) Destroy(leftAura.gameObject);
+        if (rightAura != null) Destroy(rightAura.gameObject);
+        leftAura = rightAura = null;
+        auraGone = false;
         audience.Clear();
         island.Clear();
         bonusMe.Clear();
@@ -641,6 +703,16 @@ public class BattleDirector : MonoBehaviour
     // 光を毎フレーム手元に描く（イハ）。番の人は大きくなり、ほかの人は今の大きさのまま脈打つ
     void Update()
     {
+        // オーラの大きさ：足した点数が多いほど大きい（イハ）
+        var extras = BattleExtrasSettings.Current;
+        // 点数を足した人にだけ出す（ふつうはオーラなし）
+        if (extras.aura && !auraGone && left != null && right != null)
+        {
+            if (BonusMe > 0 && leftAura == null) leftAura = BattleAura.Attach(left, leftColor, extras.auraBase);
+            if (BonusOpponent > 0 && rightAura == null) rightAura = BattleAura.Attach(right, rightColor, extras.auraBase);
+        }
+        if (leftAura != null) leftAura.Resize(Mathf.Min(extras.auraMax, extras.auraBase + BonusMe * extras.auraPerPoint));
+        if (rightAura != null) rightAura.Resize(Mathf.Min(extras.auraMax, extras.auraBase + BonusOpponent * extras.auraPerPoint));
         var s = BattlePoseSettings.Current;
         foreach (var c in new[] { leftCharge, rightCharge })
         {

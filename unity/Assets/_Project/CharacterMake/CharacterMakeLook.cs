@@ -191,16 +191,16 @@ public static class CharacterMakeLook
         var keep = style.normal.textColor;
         if (outlineWidth > 0f)
         {
-            style.normal.textColor = outline;
+            style.normal.textColor = style.hover.textColor = style.active.textColor = outline;
             for (int i = 0; i < 12; i++)
             {
                 float a = i * Mathf.PI * 2f / 12f;
                 GUI.Label(new Rect(r.x + Mathf.Cos(a) * outlineWidth, r.y + Mathf.Sin(a) * outlineWidth, r.width, r.height), text, style);
             }
         }
-        style.normal.textColor = color;
+        style.normal.textColor = style.hover.textColor = style.active.textColor = color;
         GUI.Label(r, text, style);
-        style.normal.textColor = keep;
+        style.normal.textColor = style.hover.textColor = style.active.textColor = keep;
     }
 
     public static GUIStyle Label(Font font, int size, TextAnchor anchor)

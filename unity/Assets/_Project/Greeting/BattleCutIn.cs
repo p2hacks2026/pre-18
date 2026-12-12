@@ -93,13 +93,13 @@ public class BattleCutIn : MonoBehaviour
 
     static void Outlined(Rect area, string text, GUIStyle style, Color color, float width, float alpha)
     {
-        style.normal.textColor = new Color(0.12f, 0.06f, 0.02f, alpha);
+        style.normal.textColor = style.hover.textColor = style.active.textColor = new Color(0.12f, 0.06f, 0.02f, alpha);
         for (int i = 0; i < 12; i++)
         {
             float a = i * Mathf.PI / 6f;
             GUI.Label(new Rect(area.x + Mathf.Cos(a) * width, area.y + Mathf.Sin(a) * width, area.width, area.height), text, style);
         }
-        style.normal.textColor = color;
+        style.normal.textColor = style.hover.textColor = style.active.textColor = color;
         GUI.Label(area, text, style);
     }
 

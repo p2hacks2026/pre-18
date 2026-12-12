@@ -16,13 +16,13 @@ public class CheerRecorder : MonoBehaviour
     // 【変更ポイント】
     const float MaxSeconds = 3f;      // 録れる長さ（秒）。カットインは 2〜3 秒なので、短めに
     const int SampleRate = 44100;
-    static Rect Panel => new Rect((Screen.safeArea.width / Scale - 400f) / 2f, 60, 400, 280);   // 大きさ（画面の左右まん中に出す）
+    static Rect Panel => new Rect((Screen.safeArea.width / Scale - 460f) / 2f, 18, 460, 364);   // 大きさ（画面の左右まん中に出す）
     static readonly Color Ink = new Color(0.2f, 0.12f, 0.06f);
     static readonly Color Paper = new Color(1f, 0.97f, 0.9f);
     static readonly Color Header = new Color(0.98f, 0.62f, 0.15f);
     static readonly Color Button = new Color(1f, 0.82f, 0.35f);
     static readonly Color RecordColor = new Color(0.95f, 0.3f, 0.25f);
-    static readonly string[] Hints = { "「がんばれー！」", "「いけー！」", "「まけるなー！」", "「ファイトー！」" };
+    static readonly string[] Hints = { "「がんばれー！」", "「いけー！」", "「まけるなー！」" };
     // ===================================================================
 
     public static bool Showing => instance != null;
@@ -65,11 +65,11 @@ public class CheerRecorder : MonoBehaviour
         var head = new Rect(Panel.x, Panel.y, Panel.width, 40);
         Fill(head, Header, 12);
         Label(head, "応援の声を録る", 20, Color.white, TextAnchor.MiddleCenter);
-        Label(new Rect(Panel.x + 16, Panel.y + 46, Panel.width - 32, 50),
-              $"ほかの人のバトルで、あなたが観客として応援する時に流れます（{MaxSeconds:0} 秒まで）。\n例：{string.Join(" ", Hints)}", 13, Ink, TextAnchor.UpperLeft);
+        Label(new Rect(Panel.x + 18, Panel.y + 48, Panel.width - 36, 84),   // 説明は 3〜4 行になるので、高さを取る
+              $"ほかの人のバトルで、あなたが観客として応援する時に流れます。\n{MaxSeconds:0} 秒まで録れます。\n例：{string.Join(" ", Hints)}", 14, Ink, TextAnchor.UpperLeft);
 
         // 録る（録っている間は、残りの秒数と、たまっていく帯）
-        var rec = new Rect(Panel.x + 20, Panel.y + 106, Panel.width - 40, 56);
+        var rec = new Rect(Panel.x + 20, Panel.y + 138, Panel.width - 40, 54);
         if (recording)
         {
             float k = Mathf.Clamp01((Time.time - recordStart) / MaxSeconds);
@@ -80,13 +80,13 @@ public class CheerRecorder : MonoBehaviour
         else if (Press(rec, voice == null ? "● 録る" : "● 録り直す", RecordColor, Color.white, !busy)) StartCoroutine(Record());
 
         var half = (Panel.width - 52) / 2;
-        var play = new Rect(Panel.x + 20, Panel.y + 172, half, 44);
+        var play = new Rect(Panel.x + 20, Panel.y + 204, half, 44);
         var send = new Rect(play.xMax + 12, play.y, half, 44);
         if (Press(play, "▶ 聞く", Button, Ink, voice != null && !busy && !recording)) source.PlayOneShot(voice);
         if (Press(send, "送る", Button, Ink, voice != null && !busy && !recording)) StartCoroutine(Send());
 
-        Label(new Rect(Panel.x + 12, Panel.y + 220, Panel.width - 24, 22), message, 13, Ink, TextAnchor.MiddleCenter);
-        if (Press(new Rect(Panel.x + Panel.width / 2 - 60, Panel.yMax - 36, 120, 30), "とじる", new Color(0.85f, 0.85f, 0.85f), Ink, !recording && !busy))
+        Label(new Rect(Panel.x + 12, Panel.y + 254, Panel.width - 24, 50), message, 14, Ink, TextAnchor.MiddleCenter);
+        if (Press(new Rect(Panel.x + Panel.width / 2 - 60, Panel.yMax - 46, 120, 34), "とじる", new Color(0.85f, 0.85f, 0.85f), Ink, !recording && !busy))
             Destroy(gameObject);
 
         GUI.Button(new Rect(-safe.x / Scale, -10, 10000, 420), GUIContent.none, GUIStyle.none);   // 下の画面のボタンを押せないようにする（最後に置く）
@@ -162,13 +162,13 @@ public class CheerRecorder : MonoBehaviour
         Fill(new Rect(shown.x - 2, shown.y - 2, shown.width + 4, shown.height + 4), Ink, 12);
         Fill(shown, held ? Color.Lerp(c, Color.black, 0.12f) : c, 10);
         Label(shown, text, 18, ink, TextAnchor.MiddleCenter);
-        return enabled && GUI.Button(area, GUIContent.none, GUIStyle.none);
+        return enabled && PressButton.Tapped(area);   // GUI.Button はシミュレーターで押せないため
     }
 
     static void Label(Rect area, string text, int size, Color color, TextAnchor anchor)
     {
         var style = new GUIStyle(GUI.skin.label) { fontSize = size, alignment = anchor, wordWrap = true, fontStyle = FontStyle.Bold };
-        style.normal.textColor = color;
+        style.normal.textColor = style.hover.textColor = style.active.textColor = color;
         GUI.Label(area, text, style);
     }
 

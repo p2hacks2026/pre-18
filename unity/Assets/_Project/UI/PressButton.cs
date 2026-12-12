@@ -18,6 +18,33 @@ public static class PressButton
         return area.Contains(GUIUtility.ScreenToGUIPoint(new Vector2(p.x, Screen.height - p.y)));
     }
 
+    // ---- 押したか（GUI.Button の代わり）----
+    // GUI.Button は、Device Simulator（新しい Input System だけの設定）では指の操作を受け取れず、押せない。
+    // そこで Input System の指・マウスを直接見て、「範囲の中で押して、範囲の中で離した」ら押したことにする。
+    static Vector2 pressedAt;          // 押し始めた所（画面の座標）
+    static int seenPressFrame = -1;
+    static int usedFrame = -1;         // 1 回離すと、押せるボタンは 1 つだけ（先に聞いたボタンが取る）
+
+    /// <summary>今のフレームで、この範囲を押して離したか（OnGUI の中で、毎フレーム呼ぶ）</summary>
+    public static bool Tapped(Rect area)
+    {
+        if (!GUI.enabled || SceneFade.Busy || Event.current.type != EventType.Repaint) return false;   // 1 フレームに 1 回だけ数える
+        var pointer = Pointer.current;
+        if (pointer == null) return false;
+        var now = pointer.position.ReadValue();
+        if (pointer.press.wasPressedThisFrame && seenPressFrame != Time.frameCount)
+        {
+            seenPressFrame = Time.frameCount;
+            pressedAt = now;
+        }
+        if (!pointer.press.wasReleasedThisFrame || usedFrame == Time.frameCount) return false;
+        if (!area.Contains(ToGUI(pressedAt)) || !area.Contains(ToGUI(now))) return false;
+        usedFrame = Time.frameCount;
+        return true;
+    }
+
+    static Vector2 ToGUI(Vector2 screen) => GUIUtility.ScreenToGUIPoint(new Vector2(screen.x, Screen.height - screen.y));
+
     /// <summary>文字のボタン（GUI.Button の代わり）</summary>
     public static bool Text(Rect area, string text, GUIStyle style = null)
     {

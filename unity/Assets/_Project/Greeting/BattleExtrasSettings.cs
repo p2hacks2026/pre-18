@@ -38,10 +38,13 @@ public class BattleExtrasSettings : ScriptableObject
     }
 
     [Header("観客（今まで戦った人が会場の両わきで応援し、激突の衝撃で吹き飛ぶ。▶ Audience を開くと、使う・確率・毎回出す）")]
-    public Extra audience = new Extra { chance = 0.8f };
+    public Extra audience = new Extra { chance = 0.2f };
     [Tooltip("観客の最大人数（すれちがった回数が多い人から）")][Range(1, 16)] public int audienceMax = 8;
     [Tooltip("ログに人がいない時（サーバーにつながらない時も）に出す、色ちがいのモブの人数。0 で出さない")][Range(0, 16)] public int audienceMob = 6;
     [Tooltip("会場のまん中から、観客までの左右の距離（近い列〜遠い列）")] public Vector2 audienceSide = new Vector2(4.2f, 5.8f);
+    [Tooltip("足場が無い時（鉄骨のビルのふちの外など）に、まん中へずらして探す限り（m）。これより内側には立たせない")][Min(0f)] public float audienceInnerLimit = 2.6f;
+    [Tooltip("オン：それでも足場が無い観客の下に、屋上が戦う床と同じ高さのビルを建てる（鉄骨のステージなどで、宙に浮かないように）")] public bool audienceRoof = true;
+    [Tooltip("そのビルの色")] public Color audienceRoofColor = new Color(0.55f, 0.56f, 0.6f);
     [Tooltip("観客の前後の範囲（－が手前のカメラ側）")] public Vector2 audienceDepth = new Vector2(0f, 3f);
     [Tooltip("応援で跳ねる高さ")][Min(0f)] public float audienceHop = 0.12f;
     [Tooltip("この強さ以上の衝撃で吹き飛ぶ（それより弱いと、よろけるだけ）。激突の最後は 0.35")][Range(0f, 1f)] public float audienceFlyAt = 0.33f;
@@ -60,7 +63,7 @@ public class BattleExtrasSettings : ScriptableObject
     [Tooltip("中継の時に左上に出す文字")] public string islandLabel = "LIVE　現地から応援中！";
 
     [Header("カメラ中継（激突の間、画面の上にテレビ中継のような小さな画面が出て、いろんな角度から映す。▶ Relay を開くと、使う・確率・毎回出す）")]
-    public Extra relay = new Extra { chance = 0.5f };
+    public Extra relay = new Extra { chance = 0.2f };
     [Tooltip("映す角度を切りかえる秒数")][Min(0.5f)] public float relaySwitchSec = 1.6f;
     [Tooltip("小さな画面の幅（画面の高さを 400 とした値）")][Range(80f, 400f)] public float relayWidth = 190f;
     [Tooltip("小さな画面の、上からの位置（画面の高さを 400 とした値）")] public float relayTop = 12f;
@@ -76,7 +79,7 @@ public class BattleExtrasSettings : ScriptableObject
     [Tooltip("元気を送るの時に、カットインを出しておく秒数（その後は、玉が大きくなるのを見せる）")][Min(0.5f)] public float genkiFanSec = 1.8f;
 
     [Header("がんばれコール（激突の「気合」の前に、みんなが押されている方を応援する。▶ Cheer を開くと、使う・確率・毎回出す）")]
-    public Extra cheer = new Extra { chance = 0.5f };
+    public Extra cheer = new Extra { chance = 0.2f };
     [Tooltip("がんばれコールを見せる秒数")][Min(0.5f)] public float cheerSec = 2.6f;
     [Tooltip("応援された人の合計に足す点数（覚醒と同じく、勝ち負けは変えない範囲で）")][Min(0)] public int cheerBonus = 3;
     [Tooltip("上に大きく出す文字")] public string cheerTitle = "みんなのがんばれコール！";
@@ -85,7 +88,7 @@ public class BattleExtrasSettings : ScriptableObject
     public string[] cheerWords = { "がんばれー！", "いけー！", "まけるなー！", "{0}ー！", "ファイトー！", "まだいける！", "おしかえせー！", "ふんばれー！" };
 
     [Header("元気を送る（激突の「運」の前に、みんなの光が押されている方の頭の上に集まって大きな玉になり、激突に投げこむ。▶ Genki を開くと、使う・確率・毎回出す）")]
-    public Extra genki = new Extra { chance = 0.4f };
+    public Extra genki = new Extra { chance = 0.09f };
     [Tooltip("光を集める秒数（この後、玉を投げる）")][Min(1f)] public float genkiSec = 3.5f;
     [Tooltip("元気を受けた人の合計に足す点数（覚醒と同じく、勝ち負けは変えない範囲で）")][Min(0)] public int genkiBonus = 7;
     [Tooltip("集まった玉の、いちばん大きい時の大きさ")][Min(0.2f)] public float genkiSize = 1.4f;
@@ -94,8 +97,29 @@ public class BattleExtrasSettings : ScriptableObject
     [Tooltip("上に大きく出す文字")] public string genkiTitle = "みんな、元気を分けてくれ！";
     [Tooltip("下に出す文字（{0} が名前、{1} が足した点数）")] public string genkiSub = "{0} にみんなの元気が集まった！ ＋{1}";
 
+    [Header("謎の封印（激突の「レベル」の前に、押されている方の体の魔法陣が割れ、カットインで封印が解けて大きなオーラをまとう。▶ Seal を開くと、使う・確率・毎回出す）")]
+    public Extra seal = new Extra { chance = 0.09f };
+    [Tooltip("魔法陣を見せて割れるまでの秒数")][Min(0.5f)] public float sealSec = 1.4f;
+    [Tooltip("割れた後のカットインの秒数")][Min(0.5f)] public float sealCutSec = 1.6f;
+    [Tooltip("封印が解けた人の合計に足す点数（覚醒と同じく、勝ち負けは変えない範囲で）")][Min(0)] public int sealBonus = 4;
+    [Tooltip("カットインの大きな文字")] public string sealText = "封印解放！！";
+    [Tooltip("カットインの小さな文字（{0} が名前、{1} が足した点数）")] public string sealSub = "{0} の謎の封印が解けた！ ＋{1}";
+    [Header("オーラ（ふつうは無し。演出で点数を足した人だけが、体の周りにオーラをまとう。足した点数が多いほど大きい）")]
+    [Tooltip("オン：演出で点数を足した人にオーラを出す。オフ：オーラを出さない")] public bool aura = true;
+    [Tooltip("オーラの元の大きさ（これに、足した点数の分が足される）")][Min(0.2f)] public float auraBase = 0.6f;
+    [Tooltip("足した点数 1 点ごとに大きくなる量（例：0.07 なら、＋5 で 0.35 大きくなる）")][Min(0f)] public float auraPerPoint = 0.07f;
+    [Tooltip("オーラのいちばん大きい大きさ")][Min(0.2f)] public float auraMax = 2.2f;
+
+    [Header("押し合いの効果（激突の間ずっと、ぶつかっている所に左右の色の光・火花・衝撃の輪・稲妻・舞い上がる石を出す）")]
+    [Tooltip("オン：押し合いの効果を出す（オフで前の見た目）")] public bool clashFx = true;
+
+    [Header("アニメ調の爆発（吹き飛ぶ時に、火の玉・煙・星の火花・集中線・「ドカーン！」を出す）")]
+    [Tooltip("オン：吹き飛ぶ時に爆発を出す（観客・負けた人）")] public bool boom = true;
+    [Tooltip("爆発の大きさの倍率")][Min(0.1f)] public float boomScale = 1f;
+    [Tooltip("オン：「ドカーン！」などの文字も出す")] public bool boomWord = true;
+
     [Header("覚醒カットイン（激突の「運」の前に、押されている方が覚醒する。▶ Awaken を開くと、使う・確率・毎回出す）")]
-    public Extra awaken = new Extra { chance = 0.5f };
+    public Extra awaken = new Extra { chance = 0.2f };
     [Tooltip("顔に寄ってカットインを見せる秒数。そのあと全身を映して、叫びの続きを流す")][Min(0.3f)] public float awakenSec = 1.8f;
     [Tooltip("オン：覚醒の時に、その人の叫び（声と動き）をもう一度流す")] public bool awakenReplay = true;
     [Tooltip("大きく出す文字")] public string awakenText = "覚醒！！";

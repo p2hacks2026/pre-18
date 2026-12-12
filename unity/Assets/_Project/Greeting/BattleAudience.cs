@@ -76,7 +76,8 @@ public class BattleAudience
             int perSide = Mathf.Max(1, (people.Count + 1) / 2);
             float depth = Mathf.Lerp(s.audienceDepth.x, s.audienceDepth.y, perSide == 1 ? 0.5f : (float)slot / (perSide - 1));
             float x = side * (slot % 2 == 0 ? s.audienceSide.x : s.audienceSide.y);
-            var at = Ground(new Vector3(x, 0f, depth));
+            bool standing = Ground(new Vector3(x, 0f, depth), out var at);
+            if (!standing) (side < 0f ? floatingLeft : floatingRight).Add(at);   // 足場が無い人（下にビルを建てる）
             var body = UnityEngine.Object.Instantiate(model, at, Quaternion.identity);
             body.name = "Fan" + i;
             var character = body.AddComponent<ShoutCharacter>();
@@ -85,9 +86,11 @@ public class BattleAudience
             var fan = body.AddComponent<BattleFan>();
             fan.Setup(at, new Vector3(0f, 0f, -1.5f), i);   // まん中の少し手前（カメラの方）を向く
             fan.userId = people[i].id;
+            fan.color = people[i].color;
             fans.Add(fan);
             if (fan.userId != "" && server != "" && runner != null) runner.StartCoroutine(LoadVoice(fan, server));   // 声は待たずに、裏で読む
         }
+        BuildRoofs();
     }
 
     // ---- 島の観客（イハ）：広場の島に置いた人が、置いた場所で応援する。誰も置いていなければ bot ----
@@ -170,6 +173,7 @@ public class BattleAudience
             var fan = body.AddComponent<BattleFan>();
             fan.Setup(places[i], Vector3.zero, i + 20);   // 会場の方を向く
             fan.userId = people[i].id;
+            fan.color = people[i].color;
             fans.Add(fan);
             if (fan.userId != "" && server != "") runner.StartCoroutine(LoadVoice(fan, server));
         }
@@ -255,21 +259,65 @@ public class BattleAudience
 
     public void Clear()
     {
+        foreach (var b in buildings) if (b != null) UnityEngine.Object.Destroy(b);
+        buildings.Clear();
         foreach (var fan in fans)
             if (fan != null) UnityEngine.Object.Destroy(fan.gameObject);
         fans.Clear();
     }
 
     // 上から当たり判定で、足元の床を探す（キャラは除く。取れなければ高さ 0）
-    static Vector3 Ground(Vector3 at)
+    // 足場が無い所（鉄骨のビルのふちの外など）では宙に浮いてしまうので、足場が見つかるまで、まん中の方へずらして探す。
+    // 足場は、戦う床（高さ 0）から下 2.5m〜上 1.5m の、上向きの面だけ（はるか下の地面や、上の屋根には立たせない）
+    static bool Ground(Vector3 at, out Vector3 found)
+    {
+        var s = BattleExtrasSettings.Current;
+        for (float x = at.x; Mathf.Abs(x) >= s.audienceInnerLimit; x -= Mathf.Sign(at.x) * 0.4f)
+            foreach (float dz in new[] { 0f, -0.8f, 0.8f, -1.6f, 1.6f })
+                if (Floor(new Vector3(x, 0f, at.z + dz), out found)) return true;
+        found = new Vector3(at.x, 0f, at.z);   // どこにも無ければ、戦う床の高さ（下にビルを建てる）
+        return false;
+    }
+
+    // 足場が無かった人の下に、屋上が戦う床と同じ高さのビルを建てる（左右それぞれ 1 つ）
+    readonly List<Vector3> floatingLeft = new List<Vector3>(), floatingRight = new List<Vector3>();
+    readonly List<GameObject> buildings = new List<GameObject>();
+
+    void BuildRoofs()
+    {
+        var s = BattleExtrasSettings.Current;
+        foreach (var group in new[] { floatingLeft, floatingRight })
+        {
+            if (group.Count == 0 || !s.audienceRoof) continue;
+            var min = group[0];
+            var max = group[0];
+            foreach (var p in group) { min = Vector3.Min(min, p); max = Vector3.Max(max, p); }
+            const float Margin = 0.9f, Depth = 40f;
+            var roof = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            roof.name = "AudienceRoof";
+            UnityEngine.Object.Destroy(roof.GetComponent<Collider>());
+            roof.transform.position = new Vector3((min.x + max.x) / 2f, -Depth / 2f, (min.z + max.z) / 2f);
+            roof.transform.localScale = new Vector3(max.x - min.x + Margin * 2f, Depth, max.z - min.z + Margin * 2f);
+            var block = new MaterialPropertyBlock();
+            block.SetColor("_BaseColor", s.audienceRoofColor);
+            block.SetColor("_Color", s.audienceRoofColor);
+            roof.GetComponent<Renderer>().SetPropertyBlock(block);
+            buildings.Add(roof);
+        }
+        floatingLeft.Clear();
+        floatingRight.Clear();
+    }
+
+    static bool Floor(Vector3 at, out Vector3 found)
     {
         float best = float.NegativeInfinity;
         foreach (var hit in Physics.RaycastAll(at + Vector3.up * 6f, Vector3.down, 12f))
         {
-            if (hit.normal.y < 0.7f || hit.point.y > 1.5f || hit.collider.GetComponentInParent<ShoutCharacter>() != null) continue;
+            if (hit.normal.y < 0.7f || hit.point.y > 1.5f || hit.point.y < -2.5f || hit.collider.GetComponentInParent<ShoutCharacter>() != null) continue;
             if (hit.point.y > best) best = hit.point.y;
         }
-        return new Vector3(at.x, best > float.NegativeInfinity ? best : 0f, at.z);
+        found = new Vector3(at.x, best, at.z);
+        return best > float.NegativeInfinity;
     }
 
     static IEnumerator Get(string url, Action<string> done)

@@ -14,11 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   audience:
     enabled: 1
-    chance: 0.8
+    chance: 0.2
     always: 0
   audienceMax: 8
   audienceMob: 6
   audienceSide: {x: 4.2, y: 5.8}
+  audienceInnerLimit: 2.6
+  audienceRoof: 1
+  audienceRoofColor: {r: 0.55, g: 0.56, b: 0.6, a: 1}
   audienceDepth: {x: 0, y: 3}
   audienceHop: 0.12
   audienceFlyAt: 0.33
@@ -34,7 +37,7 @@ MonoBehaviour:
   islandCameraNear: 2.2
   relay:
     enabled: 1
-    chance: 0.5
+    chance: 0.2
     always: 0
   relaySwitchSec: 1.6
   relayWidth: 190
@@ -48,22 +51,37 @@ MonoBehaviour:
   genkiFanSec: 1.8
   cheer:
     enabled: 1
-    chance: 0.5
+    chance: 0.2
     always: 0
   cheerSec: 2.6
   cheerBonus: 3
   genki:
     enabled: 1
-    chance: 0.4
+    chance: 0.09
     always: 0
   genkiSec: 3.5
   genkiBonus: 7
   genkiSize: 1.4
   genkiHeight: 1.1
   genkiLights: 60
+  seal:
+    enabled: 1
+    chance: 0.09
+    always: 0
+  sealSec: 1.4
+  sealCutSec: 1.6
+  sealBonus: 4
+  aura: 1
+  auraBase: 0.6
+  auraPerPoint: 0.07
+  auraMax: 2.2
+  clashFx: 1
+  boom: 1
+  boomScale: 1
+  boomWord: 1
   awaken:
     enabled: 1
-    chance: 0.5
+    chance: 0.2
     always: 0
   awakenSec: 1.8
   awakenReplay: 1

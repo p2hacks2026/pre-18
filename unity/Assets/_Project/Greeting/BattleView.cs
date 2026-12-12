@@ -32,7 +32,7 @@ public class BattleView : MonoBehaviour
     static readonly Look AwakenLine  = new Look(TextFont, 17,  Gold,  Ink, 2f);     // 左右の箱：「＋覚醒 5」（覚醒した時だけ）
     static readonly Look StoryTitle  = new Look(TextFont, 18,  Gold,  Ink, 2f);     // 下の箱：「戦いのキロク」
     static readonly Look Story       = new Look(TextFont, 15,  Cream, Ink, 0f);     // 下の箱：お話
-    static readonly Look Button      = new Look(TextFont, 19,  Cream, Ink, 2f);     // 「もう一度」「次へ」「とじる」
+    static readonly Look Button      = new Look(TextFont, 19,  Cream, Ink, 2f);     // 「もう一度」「次へ」「やめる」
 
     // 【変更ポイント】文字の影（全部の文字に付く）
     static readonly Vector2 ShadowOffset = new Vector2(0f, 3f);   // 影のずれ（右・下）。(0, 0) で影なし
@@ -131,7 +131,7 @@ public class BattleView : MonoBehaviour
         if (!director.Finished) return;
         if (PushButton(new Rect(width - 170, 15, 150, 45), "もう一度")) director.Replay();
         if (director.HasNext && PushButton(new Rect(20, 15, 150, 45), "次へ")) director.Next();
-        else if (!director.HasNext && director.CanClose && PushButton(new Rect(20, 15, 150, 45), "とじる")) director.Close();
+        else if (!director.HasNext && director.CanClose && PushButton(new Rect(20, 15, 150, 45), "やめる")) director.Close();
     }
 
     // CLAUDE.md の対応表。trait が無い・知らない値は normal（Potta One）
@@ -192,7 +192,7 @@ public class BattleView : MonoBehaviour
         var shown = held ? new Rect(area.x, area.y + PressDepth, area.width, area.height) : area;
         Box(shown, held ? BoxFill : ButtonFill);
         Text(shown, label, Style(Button, TextAnchor.MiddleCenter), Button);
-        return GUI.Button(area, GUIContent.none, GUIStyle.none);
+        return PressButton.Tapped(area);   // GUI.Button はシミュレーターで押せないため（イハ）
     }
 
     // ふちと影の付いた文字
@@ -202,13 +202,13 @@ public class BattleView : MonoBehaviour
         var keep = style.normal.textColor;
         if (ShadowOffset != Vector2.zero)
         {
-            style.normal.textColor = new Color(0f, 0f, 0f, ShadowAlpha);
+            style.normal.textColor = style.hover.textColor = style.active.textColor = new Color(0f, 0f, 0f, ShadowAlpha);
             float w = look.outlineWidth;
             GUI.Label(new Rect(area.x + ShadowOffset.x, area.y + ShadowOffset.y + w * 0.5f, area.width, area.height), text, style);
         }
         if (look.outlineWidth > 0f)
         {
-            style.normal.textColor = look.outline;
+            style.normal.textColor = style.hover.textColor = style.active.textColor = look.outline;
             float w = look.outlineWidth;
             for (int i = 0; i < 12; i++)   // まわり 12 方向にずらして描くと、ふちになる
             {
@@ -216,7 +216,7 @@ public class BattleView : MonoBehaviour
                 GUI.Label(new Rect(area.x + Mathf.Cos(a) * w, area.y + Mathf.Sin(a) * w, area.width, area.height), text, style);
             }
         }
-        style.normal.textColor = keep;
+        style.normal.textColor = style.hover.textColor = style.active.textColor = keep;
         GUI.Label(area, text, style);
     }
 
@@ -227,7 +227,7 @@ public class BattleView : MonoBehaviour
         var style = new GUIStyle(GUI.skin.label) { fontSize = look.size, alignment = anchor, richText = false, clipping = TextClipping.Overflow };
         var font = LoadFont(look.font);
         if (font != null) style.font = font; else style.fontStyle = FontStyle.Bold;
-        style.normal.textColor = look.color;
+        style.normal.textColor = style.hover.textColor = style.active.textColor = look.color;
         return style;
     }
 

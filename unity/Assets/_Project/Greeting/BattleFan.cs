@@ -13,6 +13,7 @@ public class BattleFan : MonoBehaviour
     };
 
     public string userId;            // モブは ""
+    public Color color = Color.white;   // 爆発の火花の色
     public AudioClip voice;          // 応援の声（無ければ叫びの出だし。どちらも無ければ null）
     public float voiceLength;        // 流す長さ（叫びの出だしの時は短く切る）
     public float Height => height;
@@ -92,6 +93,7 @@ public class BattleFan : MonoBehaviour
             float k = s.audienceFlyPower * (0.8f + 0.4f * Mathf.Repeat(phase, 1f));
             velocity = away * k + Vector3.up * k * 1.1f;
             spin = new Vector3(-600f, 200f * Mathf.Sign(away.x), 300f);
+            BattleBoom.Spawn(transform.position + Vector3.up * height * 0.5f, color, 0.6f);   // アニメ調の爆発（イハ）
         }
         else stagger += away * power * 1.2f;   // よろける（あとで元の場所にもどる）
     }

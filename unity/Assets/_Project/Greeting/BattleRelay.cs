@@ -74,7 +74,7 @@ public class BattleRelay : MonoBehaviour
     }
 
     // ほかのカットインが出ている間は隠す（その間はカメラも止めて、軽くする）
-    static bool Hidden => BattleCutIn.Showing || BattleCheer.Showing || BattleGenki.Showing || BattleFanCutIn.Showing || BattleFanCutIn.LiveShowing;
+    static bool Hidden => BattleCutIn.Showing || BattleSeal.Showing || BattleCheer.Showing || BattleGenki.Showing || BattleFanCutIn.Showing || BattleFanCutIn.LiveShowing;
 
     void LateUpdate()
     {

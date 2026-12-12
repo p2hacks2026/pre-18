@@ -107,21 +107,21 @@ public class BattleCheer : MonoBehaviour
         float s = size * 0.45f * scale;
         Fill(new Rect(tail.x - s / 2, tail.y - s / 2, s, s), new Color(1f, 1f, 1f, alpha), 0);
         GUI.matrix = before;
-        style.normal.textColor = ink;
+        style.normal.textColor = style.hover.textColor = style.active.textColor = ink;
         GUI.Label(rect, content, style);
     }
 
     internal static void Text(Rect area, string text, float size, Color color, float alpha)
     {
         var style = TextStyle(size);
-        style.normal.textColor = new Color(0.12f, 0.06f, 0.02f, alpha);
+        style.normal.textColor = style.hover.textColor = style.active.textColor = new Color(0.12f, 0.06f, 0.02f, alpha);
         float o = size * 0.06f;
         for (int i = 0; i < 12; i++)
         {
             float a = i * Mathf.PI / 6f;
             GUI.Label(new Rect(area.x + Mathf.Cos(a) * o, area.y + Mathf.Sin(a) * o, area.width, area.height), text, style);
         }
-        style.normal.textColor = color;
+        style.normal.textColor = style.hover.textColor = style.active.textColor = color;
         GUI.Label(area, text, style);
     }
 
