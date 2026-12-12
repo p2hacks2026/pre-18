@@ -21,6 +21,7 @@ public class PlazaCrowd : MonoBehaviour
     [Serializable] class Passing_ { public string user_id, name; }
     [Serializable] class Passings { public Passing_[] passings; }
     [Serializable] class UserInfo { public string color; public Face avatar; }
+    [Serializable] class MediaUrls { public string audio_url, motion_url; } // 自分の叫び（まっちゃん）
     [Serializable] class Spot { public string id; public Vector3 position; public float yaw; public bool locked; } // locked：タップで固定した（イハ）
     const float WanderRadius = 4f; // 置いた場所のまわりを歩き回る広さ（m。イハ：PlazaWalker）
     [Serializable] class Layout { public List<Spot> items = new List<Spot>(); }
@@ -48,6 +49,12 @@ public class PlazaCrowd : MonoBehaviour
     Person dragged;
     Vector2 pressedAt;
     bool movedFar, canPlace, holdingTray;
+    ShoutCharacter myLook;          // 自分のキャラ（まっちゃん：タップで、録った動きと声で叫ぶ）
+    bool pressingMe, myShouting, myLoaded, myLoading;
+    Vector3 shoutFrom;              // 叫び始めた場所。ここから歩いたら、叫ぶのをやめる
+    AudioSource myVoice;            // 自分の声は自分で鳴らす（ShoutPlayer の声は広場の全員で共有で、自分の分だけ止められないため）
+    AudioClip myClip;
+    MotionData myMotion;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Watch()
@@ -138,10 +145,12 @@ public class PlazaCrowd : MonoBehaviour
             if (!r.transform.IsChildOf(body.transform)) r.enabled = false;
         old.enabled = false;
 
-        var look = body.AddComponent<ShoutCharacter>(); // 色と顔を付けるために使う。叫ばせないので、すぐ止める
+        var look = body.AddComponent<ShoutCharacter>(); // 色と顔を付けるために使う。ふだんは止めておき、タップで叫ぶ間だけ動かす（ShoutMe）
         if (ColorUtility.TryParseHtmlString(info.color, out var c)) look.Tint(c);
         look.SetFace(info.avatar);
+        look.userId = me;
         look.enabled = false;
+        myLook = look;
     }
 
     // byHand：ドラッグで動かしている最中（その間は歩き回らせない）
@@ -201,6 +210,14 @@ public class PlazaCrowd : MonoBehaviour
         if (pointer == null) return;
         var at = pointer.position.ReadValue();
         if (pointer.press.wasPressedThisFrame) Press(at);
+        if (pressingMe && !pointer.press.isPressed) ReleaseMe(at);
+        // 叫んでいる途中でも歩き出したら、声も動きもやめて歩く方に戻す。両方終わったら止める
+        if (myShouting && myLook != null && player != null)
+        {
+            var moved = player.transform.position - shoutFrom;
+            moved.y = 0f;
+            if (moved.magnitude > 0.05f || (!myLook.Playing && (myVoice == null || !myVoice.isPlaying))) StopMe();
+        }
         if (dragged != null && pointer.press.isPressed) Drag(at);
         if (!pointer.press.isPressed && (dragged != null || holdingTray)) Release(at);
     }
@@ -211,7 +228,12 @@ public class PlazaCrowd : MonoBehaviour
         // holdingTray：ボタンや一覧の上（移動操作をさせない）
         holdingTray = people.Count > 0 && OverTray(at);
         dragged = holdingTray ? TrayPerson(at) : PlacedAt(at);
-        if (!holdingTray && dragged == null) return; // 何もない所は、今までどおり移動
+        if (!holdingTray && dragged == null)
+        {
+            // 自分のキャラを押した時は、離すまで移動させない（離した時に叫ぶ：ReleaseMe）
+            if (MeAt(at)) { pressingMe = true; pressedAt = at; if (player != null) player.enabled = false; }
+            return; // 何もない所は、今までどおり移動
+        }
         pressedAt = at;
         movedFar = canPlace = false;
         notice = "";
@@ -269,6 +291,71 @@ public class PlazaCrowd : MonoBehaviour
     int Placed() => people.FindAll(x => x.body != null).Count;
 
     // 触った所にいる、置いたキャラ（手前の人を優先）
+    // 自分のキャラをタップしたら、録った動きと声で叫ぶ（まっちゃん）。歩き出したらやめる
+    bool MeAt(Vector2 at)
+    {
+        var camera = Camera.main;
+        if (camera == null || myLook == null || player == null) return false;
+        var bounds = new Bounds(player.transform.position + Vector3.up, new Vector3(0.8f, 2f, 0.8f)); // 置いた人と同じ大きさの箱
+        return bounds.IntersectRay(camera.ScreenPointToRay(at));
+    }
+
+    void ReleaseMe(Vector2 at)
+    {
+        pressingMe = false;
+        if (player != null) player.enabled = true; // 叫んでいる間も、すぐ歩ける
+        if (Vector2.Distance(at, pressedAt) > Screen.height * 0.02f) return; // 指を動かした時は叫ばない
+        StartCoroutine(ShoutMe());
+    }
+
+    // 叫んでいる途中でタップしても、最初からやり直す
+    IEnumerator ShoutMe()
+    {
+        if (!myLoaded)
+        {
+            if (myLoading) yield break;
+            myLoading = true;
+            yield return LoadMine();
+            myLoading = false;
+            myLoaded = true;
+        }
+        if (myLook == null || player == null || (myClip == null && myMotion == null)) yield break;
+        StopMe();
+        if (myVoice == null) myVoice = myLook.gameObject.AddComponent<AudioSource>();
+        if (myClip != null) { myVoice.clip = myClip; myVoice.Play(); }
+        myLook.enabled = true;
+        if (myMotion != null) myLook.PlayMotion(myMotion);
+        shoutFrom = player.transform.position;
+        myShouting = true;
+    }
+
+    void StopMe()
+    {
+        myShouting = false;
+        if (myVoice != null) myVoice.Stop();
+        if (myLook == null) return;
+        myLook.PlayMotion(null);
+        myLook.enabled = false; // 歩く動き（Animator）に戻す
+    }
+
+    // 自分の声と動きを、最初に1回だけ読む（撮り直すと広場を開き直すので、その時に読み直される）
+    IEnumerator LoadMine()
+    {
+        MediaUrls media = null;
+        yield return Get($"/media/{me}", text => media = JsonUtility.FromJson<MediaUrls>(text));
+        if (media == null) yield break;
+        if (!string.IsNullOrEmpty(media.audio_url))
+        {
+            var url = media.audio_url.StartsWith("http") ? media.audio_url : UserSession.ServerUrl + media.audio_url;
+            using var request = UnityWebRequestMultimedia.GetAudioClip(url, AudioType.WAV);
+            request.SetRequestHeader("ngrok-skip-browser-warning", "true");
+            yield return request.SendWebRequest();
+            if (request.result == UnityWebRequest.Result.Success) myClip = DownloadHandlerAudioClip.GetContent(request);
+        }
+        if (!string.IsNullOrEmpty(media.motion_url) && !media.motion_url.StartsWith("http"))
+            yield return Get(media.motion_url, text => myMotion = MotionData.Parse(text));
+    }
+
     Person PlacedAt(Vector2 at)
     {
         var camera = Camera.main;
