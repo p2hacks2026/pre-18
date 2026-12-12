@@ -15,7 +15,7 @@ public class BattleSeal : MonoBehaviour
 
     public static bool Showing => instance != null && instance.enabled;
 
-    /// <summary>target の体に魔法陣を重ねる。seconds の 7 割で割れはじめ、最後に飛び散る</summary>
+    // target の体に魔法陣を重ねる。seconds の 7 割で割れはじめ、最後に飛び散る
     public static void Play(Transform target, Color color, float seconds)
     {
         if (instance == null) instance = new GameObject(nameof(BattleSeal)).AddComponent<BattleSeal>();

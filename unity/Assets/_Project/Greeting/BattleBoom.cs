@@ -18,7 +18,7 @@ public class BattleBoom : MonoBehaviour
     float wordTilt;
     int seed;   // 集中線の並び（爆発ごとに変える）
 
-    /// <summary>at に爆発を出す。color は火花の色（その人の色）、scale は大きさ（1 で直径約 2m）</summary>
+    // at に爆発を出す。color は火花の色（その人の色）、scale は大きさ（1 で直径約 2m）
     public static void Spawn(Vector3 at, Color color, float scale)
     {
         var s = BattleExtrasSettings.Current;

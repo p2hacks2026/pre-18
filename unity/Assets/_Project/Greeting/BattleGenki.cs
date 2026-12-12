@@ -15,7 +15,7 @@ public class BattleGenki : MonoBehaviour
     readonly List<Vector3> sources = new List<Vector3>();
     int lights;
 
-    /// <summary>target は玉の場所、sources は光が出てくる場所（観客）。lights は画面のはしから来る光の数</summary>
+    // target は玉の場所、sources は光が出てくる場所（観客）。lights は画面のはしから来る光の数
     public static void Play(string title, string sub, Color color, float seconds, Vector3 target, IEnumerable<Vector3> sources, int lights)
     {
         if (instance == null) instance = new GameObject(nameof(BattleGenki)).AddComponent<BattleGenki>();

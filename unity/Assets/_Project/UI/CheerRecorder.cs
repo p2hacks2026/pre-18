@@ -6,17 +6,16 @@ using UnityEngine.Networking;
 using UnityEngine.Android;
 #endif
 
-// 担当：イハ。応援の声を録る（叫びとは別）。広場のメニュー「応援を録る」から開く。
-// 録った声は POST /media/{user_id}/cheer でサーバーにしまう。ほかの人のバトルで自分が観客になった時、
-// がんばれコール・元気を送るのカットインで、この声が流れる。
-// 座標はすべて「画面の高さを 400、左上を (0, 0)」とした値（BattleMenu と同じ）。
+// 担当：イハ。応援の声を録る画面（メニューの「応援を録る」）。
+// POST /media/{user_id}/cheer に送ると、ほかの人のバトルで観客になった時に流れる。
+// 座標は画面の高さを 400 にした値。
 public class CheerRecorder : MonoBehaviour
 {
     // ===================================================================
     // 【変更ポイント】
-    const float MaxSeconds = 3f;      // 録れる長さ（秒）。カットインは 2〜3 秒なので、短めに
+    const float MaxSeconds = 3f;   // カットインが 2〜3 秒なので短め
     const int SampleRate = 44100;
-    static Rect Panel => new Rect((Screen.safeArea.width / Scale - 460f) / 2f, 18, 460, 364);   // 大きさ（画面の左右まん中に出す）
+    static Rect Panel => new Rect((Screen.safeArea.width / Scale - 460f) / 2f, 18, 460, 364);
     static readonly Color Ink = new Color(0.2f, 0.12f, 0.06f);
     static readonly Color Paper = new Color(1f, 0.97f, 0.9f);
     static readonly Color Header = new Color(0.98f, 0.62f, 0.15f);
@@ -53,11 +52,10 @@ public class CheerRecorder : MonoBehaviour
 
     void OnGUI()
     {
-        GUI.depth = -50;   // 広場のメニューより手前
+        GUI.depth = -50;
         var safe = Screen.safeArea;
         GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity, new Vector3(Scale, Scale, 1));
 
-        // うしろを暗くして、下の画面を押せないようにする
         Fill(new Rect(-safe.x / Scale, -10, 10000, 420), new Color(0f, 0f, 0f, 0.45f), 0);
 
         Fill(new Rect(Panel.x - 3, Panel.y - 3, Panel.width + 6, Panel.height + 6), Ink, 15);
@@ -65,10 +63,9 @@ public class CheerRecorder : MonoBehaviour
         var head = new Rect(Panel.x, Panel.y, Panel.width, 40);
         Fill(head, Header, 12);
         Label(head, "応援の声を録る", 20, Color.white, TextAnchor.MiddleCenter);
-        Label(new Rect(Panel.x + 18, Panel.y + 48, Panel.width - 36, 84),   // 説明は 3〜4 行になるので、高さを取る
+        Label(new Rect(Panel.x + 18, Panel.y + 48, Panel.width - 36, 84),
               $"ほかの人のバトルで、あなたが観客として応援する時に流れます。\n{MaxSeconds:0} 秒まで録れます。\n例：{string.Join(" ", Hints)}", 14, Ink, TextAnchor.UpperLeft);
 
-        // 録る（録っている間は、残りの秒数と、たまっていく帯）
         var rec = new Rect(Panel.x + 20, Panel.y + 138, Panel.width - 40, 54);
         if (recording)
         {
@@ -89,7 +86,7 @@ public class CheerRecorder : MonoBehaviour
         if (Press(new Rect(Panel.x + Panel.width / 2 - 60, Panel.yMax - 46, 120, 34), "とじる", new Color(0.85f, 0.85f, 0.85f), Ink, !recording && !busy))
             Destroy(gameObject);
 
-        GUI.Button(new Rect(-safe.x / Scale, -10, 10000, 420), GUIContent.none, GUIStyle.none);   // 下の画面のボタンを押せないようにする（最後に置く）
+        GUI.Button(new Rect(-safe.x / Scale, -10, 10000, 420), GUIContent.none, GUIStyle.none);   // 下のボタンを押させない
     }
 
     IEnumerator Record()
@@ -151,7 +148,7 @@ public class CheerRecorder : MonoBehaviour
             : $"送信に失敗：{upload.error}（{upload.responseCode}）";
     }
 
-    // 押しこむ型のボタン（下に影の台。押している間だけ沈む）
+    // 押している間だけ沈むボタン
     static bool Press(Rect area, string text, Color color, Color ink, bool enabled)
     {
         const float Depth = 3f;
@@ -162,7 +159,7 @@ public class CheerRecorder : MonoBehaviour
         Fill(new Rect(shown.x - 2, shown.y - 2, shown.width + 4, shown.height + 4), Ink, 12);
         Fill(shown, held ? Color.Lerp(c, Color.black, 0.12f) : c, 10);
         Label(shown, text, 18, ink, TextAnchor.MiddleCenter);
-        return enabled && PressButton.Tapped(area);   // GUI.Button はシミュレーターで押せないため
+        return enabled && PressButton.Tapped(area);
     }
 
     static void Label(Rect area, string text, int size, Color color, TextAnchor anchor)

@@ -116,10 +116,24 @@ public class BattleView : MonoBehaviour
         }
         Text(new Rect(20, 15, 300, 40), director.Caption, Style(Caption, TextAnchor.MiddleLeft), Caption);
 
-        if (director.Step > 0)
+        if (director.Step > 0 && !director.HideScore)   // 3倍の演出の間は隠す（イハ：発表用の試作）
         {
-            DrawScore(new Rect(20, 65, 170, 195), director.Battle.me);
-            DrawScore(new Rect(width - 190, 65, 170, 195), director.Battle.opponent);
+            if (!director.HideMyScore) DrawScore(new Rect(20, 65, 170, 195), director.Battle.me);   // 3倍の演出の間は出さない（イハ）
+            // 3倍の演出で吹き飛ぶ時は、回りながら右上へ飛んで消える（イハ：発表用の試作）
+            float gone = director.OpponentBoxGone;
+            if (gone < 1f)
+            {
+                var keep = GUI.matrix;
+                var box = new Rect(width - 190, 65, 170, 195);
+                if (gone > 0f)
+                {
+                    GUIUtility.RotateAroundPivot(80f * gone, box.center);
+                    box.x += 450f * gone * gone;
+                    box.y -= 160f * gone;
+                }
+                DrawScore(box, director.Battle.opponent);
+                GUI.matrix = keep;
+            }
         }
         if (result)
         {
