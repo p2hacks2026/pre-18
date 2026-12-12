@@ -38,6 +38,12 @@ public class PlazaNessie : MonoBehaviour
         if (phase == Phase.Hidden) Appear();
     }
 
+    // ネッシー戦の後（イハ）：出ていれば、今すぐもぐる
+    public void DiveNow()
+    {
+        if (phase == Phase.Rise || phase == Phase.Swim) Go(Phase.Dive, 2.5f);
+    }
+
     void Hide(float wait)
     {
         phase = Phase.Hidden;

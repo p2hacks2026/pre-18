@@ -25,6 +25,7 @@ public class BattleMenu : MonoBehaviour
         new Item("ログ",     new Color(0.20f, 0.55f, 1.00f), OpenLog, "log"),
         new Item("叫び直す", new Color(1.00f, 0.45f, 0.20f), () => { RecordingScreen.CanGoBack = true; Go("Recording"); }, "reshout"),   // 録画画面に「もどる」を出す
         new Item("応援を録る", new Color(0.98f, 0.62f, 0.15f), CheerRecorder.Open, "cheer"),   // 応援の声（叫びとは別。バトルで観客になった時に流れる）
+        new Item("タイトルへ", new Color(0.55f, 0.5f, 0.45f), TitleScreen.Open, "title", apart: true),   // ほかの項目から離して、扇のまん中の外がわに置く
     };
 
     // 【変更ポイント】配置と大きさ
@@ -38,6 +39,8 @@ public class BattleMenu : MonoBehaviour
     const float StartAngle = 0f;    // 1つ目の項目の向き（0 = 右、90 = 下、180 = 左、270 = 上）
     const float StepAngle = 50f;    // 項目と項目の間の角度（＋で時計回りに並ぶ）
     const float OpenSec = 0.15f;    // 広がる速さ（秒）
+    const float ApartRadius = 205f; // 離して置く項目（タイトルへ）の、丸ボタンの中心からの距離。向きは扇のまん中
+    const float ApartSize = 60f;    // 離して置く項目の丸の直径（ほかより少し小さい）
 
     // 【変更ポイント】色と文字
     static readonly Color MainColor = new Color(0.15f, 0.15f, 0.2f, 0.9f); // 丸ボタンの色
@@ -68,7 +71,8 @@ public class BattleMenu : MonoBehaviour
         public readonly Color color;
         public readonly Action run;
         public readonly string icon;
-        public Item(string label, Color color, Action run, string icon = null) { this.label = label; this.color = color; this.run = run; this.icon = icon; }
+        public readonly bool apart;   // ほかの項目から離して置く
+        public Item(string label, Color color, Action run, string icon = null, bool apart = false) { this.label = label; this.color = color; this.run = run; this.icon = icon; this.apart = apart; }
     }
 
     [Serializable] class Passing_ { public string user_id, name, last_date; public int count; }
@@ -121,17 +125,24 @@ public class BattleMenu : MonoBehaviour
     static Vector2 Local(Vector2 at) => new Vector2((at.x - Screen.safeArea.x) / Scale, (Screen.safeArea.yMax - at.y) / Scale);
     static Rect Circle(Vector2 center, float size) => new Rect(center.x - size / 2, center.y - size / 2, size, size);
 
-    // i 番目の項目の中心
-    Vector2 ItemCenter(int i)
+    // i 番目の項目の中心（離して置く項目は、扇のまん中の向きの外がわ）
+    Vector2 ItemCenter(Item[] items, int i)
     {
-        float rad = (StartAngle + i * StepAngle) * Mathf.Deg2Rad;
+        int fan = 0, index = 0;
+        for (int k = 0; k < items.Length; k++) if (!items[k].apart) { if (k < i) index++; fan++; }
+        if (items[i].apart)
+        {
+            float middle = (StartAngle + (fan - 1) * StepAngle / 2f) * Mathf.Deg2Rad;
+            return Center + new Vector2(Mathf.Cos(middle), Mathf.Sin(middle)) * ApartRadius * openness;
+        }
+        float rad = (StartAngle + index * StepAngle) * Mathf.Deg2Rad;
         float radius = Mathf.Max(Radius, MainSize / 2 + ItemSize / 2 + 8);   // ボタンを大きくしても、項目が重ならない
         return Center + new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * radius * openness;
     }
 
     void OnGUI()
     {
-        if (TitleScreen.Showing || CheerRecorder.Showing) return;   // 応援を録っている間は、メニューを出さない
+        if (TitleScreen.Showing || CheerRecorder.Showing || NessieBattle.Talking) return;   // 応援を録っている間・ネッシーがしゃべっている間は、メニューを出さない
         var safe = Screen.safeArea;
         GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity, new Vector3(Scale, Scale, 1));
         var label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = FontSize, fontStyle = FontStyle.Bold };
@@ -145,12 +156,13 @@ public class BattleMenu : MonoBehaviour
             var items = Items();
             for (int i = 0; i < items.Length; i++)
             {
-                var rect = Circle(ItemCenter(i), ItemSize * openness);
+                float size = items[i].apart ? ApartSize : ItemSize;
+                var rect = Circle(ItemCenter(items, i), size * openness);
                 var picture = Icon(items[i].icon);
                 if (picture != null)
                 {
                     // 押している間は沈む（PressButton と同じ動き）
-                    var shown = PressButton.Held(rect) ? Circle(ItemCenter(i) + new Vector2(0, 2), ItemSize * openness * 0.92f) : rect;
+                    var shown = PressButton.Held(rect) ? Circle(ItemCenter(items, i) + new Vector2(0, 2), size * openness * 0.92f) : rect;
                     GUI.DrawTexture(shown, picture, ScaleMode.ScaleToFit);
                     if (openness >= 1f) Outlined(new Rect(rect.x - 20, rect.yMax - 4, rect.width + 40, 22), items[i].label);
                 }

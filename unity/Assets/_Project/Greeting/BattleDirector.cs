@@ -111,6 +111,7 @@ public class BattleDirector : MonoBehaviour
     {
         pending.Clear();
         returnScene = null;
+        local = null;
         Passing.PassingSender.OnPassed -= Enqueue;
         Passing.PassingSender.OnPassed += Enqueue;
     }
@@ -121,6 +122,16 @@ public class BattleDirector : MonoBehaviour
         foreach (var id in userIds) pending.Enqueue(id);
         returnScene = SceneManager.GetActiveScene().name;
         SceneFade.Load(SceneName, keepDark: true); // 暗いまま移り、バトルの準備ができたら開く（イハ）
+    }
+
+    // サーバーを使わない対戦（イハ：広場のネッシー戦）。「もう一度」でも同じ対戦を見せる
+    static BattleData local;
+
+    public static void OpenLocal(BattleData battle)
+    {
+        local = battle;
+        returnScene = SceneManager.GetActiveScene().name;
+        SceneFade.Load(SceneName, keepDark: true);
     }
 
     static void Enqueue(string[] userIds)
@@ -145,6 +156,7 @@ public class BattleDirector : MonoBehaviour
 
     public void Next()
     {
+        local = null;   // すれちがいの人の番になったら、ネッシー戦は終わり
         otherId = pending.Dequeue();
         Replay();
     }
@@ -158,6 +170,7 @@ public class BattleDirector : MonoBehaviour
 
     public void Close()
     {
+        local = null;
         var scene = returnScene;
         returnScene = null;
         SceneFade.Load(scene);
@@ -171,6 +184,7 @@ public class BattleDirector : MonoBehaviour
         Battle = null;
         ResetStage();
         Title = Caption = "";
+        if (local != null) { yield return Run(local); yield break; }   // ネッシー戦（イハ）
 
         // 相手：すれちがいで届いた人。無ければ dummy に入れた user_id（確認用）
         var myId = otherId != null ? UserSession.UserId : dummy.me.user_id;
@@ -228,14 +242,16 @@ public class BattleDirector : MonoBehaviour
         right.Tint(rightColor);
         left.SetFace(leftFace);
         right.SetFace(rightFace);
+        bool nessie = NessieBattle.IsNessie(battle);   // ネッシー戦：右はネッシーの見た目。運と演出の加点は無し（イハ）
+        if (nessie) NessieBattle.Dress(right); else NessieBattle.Undress(right);
         leftCharge = NewCharger(left, battle.me.effect, leftColor);
         rightCharge = NewCharger(right, battle.opponent.effect, rightColor);
 
         // ランダムの演出（イハ）：まだ暗いうちに観客を並べる
         dice = BattleExtrasSettings.DiceFor(battle);
-        if (BattleExtrasSettings.Current.audience.Roll(dice))
+        if (BattleExtrasSettings.Current.audience.Roll(dice) && !nessie)
             yield return audience.Spawn(this, model, battle.me.user_id, battle.opponent.user_id);
-        if (BattleExtrasSettings.Current.islandShot && BattleExtrasSettings.Current.relayIsland)   // 島の人は、がんばれコール・元気を送るの中継で映す（サイコロは振らない）
+        if (BattleExtrasSettings.Current.islandShot && BattleExtrasSettings.Current.relayIsland && !nessie)   // 島の人は、がんばれコール・元気を送るの中継で映す（サイコロは振らない）
             yield return island.SpawnIsland(this, model, battle.me.user_id, battle.opponent.user_id);
 
         // 遭遇：暗転が回りながら開いて、2 人が見える（イハ：前の「！」は SceneFade の演出に置きかえた）
@@ -300,6 +316,7 @@ public class BattleDirector : MonoBehaviour
         bool genki = extras.genki.Roll(dice);
         bool relay = extras.relay.Roll(dice);
         bool seal = extras.seal.Roll(dice);
+        if (NessieBattle.IsNessie(battle)) awaken = cheer = genki = relay = seal = false;   // ネッシー戦は加点なし（サイコロは同じ順に振っておく）
         void Draw(float tipA, float tipB, float coreSize)
         {
             mine.Fire(a, new Vector3(tipA, a.y, 0));
@@ -750,6 +767,7 @@ public class BattleDirector : MonoBehaviour
         bool done = false;
         if (string.IsNullOrEmpty(fighter.user_id)) done = true;
         else ShoutPlayer.Play(fighter.user_id, () => done = true);
+        if (Battle != null && fighter == Battle.opponent && NessieBattle.IsNessie(Battle)) NessieBattle.Roar(character.transform);   // ネッシーの「ボォォォ」（イハ）
         // 叫んでいる間、手元の光が大きくなる（描くのは Update。光を残さない設定なら、0 から大きくする）
         if (!BattlePoseSettings.Current.keepCharge) charger.size = 0f;
         charger.growing = true;

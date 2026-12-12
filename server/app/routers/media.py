@@ -42,7 +42,9 @@ async def upload(user_id: str, video: UploadFile = File(...), audio: UploadFile 
         logging.getLogger(__name__).exception("judge failed")
         raise HTTPException(422, "could not judge audio")
     db.save_judge_result(user_id, r["level"], r["move_name"], r["spirit"], r["effect"], r.get("trait", "normal"))
-    return {"status": "ok", "move_name": r["move_name"], "trait": r.get("trait", "normal")}  # 録画画面の技名表示用。レベルは返さない
+    # 録画画面の技名表示用。level と spirit は分析の演出を変えるためだけに使い、アプリは数字を画面に出さない（イハが追加）
+    return {"status": "ok", "move_name": r["move_name"], "trait": r.get("trait", "normal"),
+            "level": r["level"], "spirit": r["spirit"]}
 
 
 @router.post("/{user_id}/cheer")
@@ -73,6 +75,18 @@ def cheer_info(user_id: str):
     except (wave.Error, EOFError):
         raise HTTPException(422, "audio is not wav")
     return {"audio_url": f"{storage.file_url(user_id, audio.name)}?v={audio.stat().st_mtime_ns}", "duration": duration}
+
+
+@router.get("/{user_id}/judge")
+def judge_info(user_id: str):
+    """自分の判定の結果（広場のネッシーと戦う時に使う。イハが追加）。アプリは数字を画面に出さない"""
+    user = db.get_user(user_id)
+    if user is None:
+        raise HTTPException(404, "user not found")
+    if user["level"] is None:
+        raise HTTPException(404, "not judged yet")
+    return {"level": user["level"], "spirit": user["spirit"], "move_name": user["move_name"],
+            "effect": user["effect"], "trait": user.get("trait") or "normal"}
 
 
 @router.get("/{user_id}")
