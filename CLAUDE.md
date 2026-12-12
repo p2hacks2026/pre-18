@@ -36,7 +36,7 @@
 | けんじ | すれちがい：位置取得と送信 `Passing/`<br>BGM（Suno で作成）・効果音（効果音ラボ）と再生 `Audio/`<br>Player Settings（アプリ名・アイコン・権限の説明文。イハから引き継ぎ） `AppIcon/`<br>iPhone・iPad 版のビルド（iOS 用の設定・マイクの許可・Xcode での書き出しと署名・実機への導入） `iOS/`<br>すれちがいのログ（広場メニューの「ログ」：名前・回数・最後の日・合計。イハから引き継ぎ） `UI/BattleMenu.cs` の `DrawLog` | サーバー土台・DB・ファイル保存 `core/`<br>ユーザー登録API `routers/users.py`<br>すれちがい照合・1日1回の判定・デモ用デバッグAPI `routers/passing.py`<br>勝敗の計算と保存・対戦API `routers/battles.py`<br>発表当日のサーバー環境 | – |
 | イハ | Unity土台（バージョン、フォルダ、Git設定、シーン構成、画面遷移）・通信の共通部分 `Common/`<br>キャラメイク画面（名前・性別・色の選択を含む） `CharacterMake/`<br>全体UI・デモ用ボタン・対戦結果の表示部品（らいとが `Greeting` シーンに置く） `UI/` | – （通信の形はけんじと合わせる） | – |
 | らいと | 録画・アフレコ・叫んだ言葉のテキスト入力・プレビュー・撮り直し・アップロード `Recording/`<br>キャラにモーションを当てて声と再生する `ShoutPlayer` `Motion/`<br>顔のパーツ選択（形と位置） `Motion/Face.cs`（画面はキャラメイク内）<br>すれちがい時のバトル演出（進行・カメラ・タイミング） `Greeting/`<br>広場：すれちがった人の配置、画面内の人だけ叫ばせる制御 `Plaza/` | 動画・音声の受け取りAPI `routers/media.py`<br>姿勢推定→アニメ用データ `media/` | – |
-| まっちゃん | 録画画面の見た目・送信後の技名表示と「はい／いいえ」の確認・録画画面のアイコン `Recording/`（らいとの許可を得て `RecordingScreen.cs` を編集する） | 判定基準の作成・音声解析（音量・声の高さ・声質などの数値）・レベル・技名・気合度・エフェクトの種類・声の特徴（技名のフォント用）・戦いのキロク `judge/` | – |
+| まっちゃん | 録画画面の見た目・送信後の技名表示と「はい／いいえ」の確認・録画画面のアイコン `Recording/`（らいとの許可を得て `RecordingScreen.cs` を編集する）<br>髪型の選択：髪を頭に付ける `Motion/Hair.cs`（らいとの許可を得て `Face.cs`・`ShoutCharacter.cs` に呼び出しを足す）、キャラメイクで選ぶ（イハの許可を得て `CharacterMake/` を編集する） | 判定基準の作成・音声解析（音量・声の高さ・声質などの数値）・レベル・技名・気合度・エフェクトの種類・声の特徴（技名のフォント用）・戦いのキロク `judge/` | – |
 | るか | バトルのエフェクト3種（弾・ビーム・衝撃波）と文字の見た目（技名のフォントを含む） `Art/` | – | Blender キャラ（Humanoid 骨格・着せ替えパーツ）`blender/`<br>**最初に仮モデル1体**<br>広場の3D素材 `Art/` |
 
 フォルダはフロントなら `unity/Assets/_Project/` 以下、バックなら `server/app/` 以下。
@@ -91,9 +91,10 @@
 
 ### 顔（`avatar` の中身）
 ```json
-{"eye": 8, "brow": 0, "mouth": 8, "eyeX": 0, "eyeY": 0, "browX": 0, "browY": 0, "mouthX": 0, "mouthY": 0}
+{"eye": 8, "brow": 0, "mouth": 8, "hair": 0, "eyeX": 0, "eyeY": 0, "browX": 0, "browY": 0, "mouthX": 0, "mouthY": 0}
 ```
 - `eye` / `brow` / `mouth` は画像の番号（`Art/Resources/Face/` の `eye_N.png` など）。空の `{}` は上の初期値と同じ。
+- `hair` は髪型の番号。`0` はモデルに最初から付いている髪、`1`〜`8` は `Art/Resources/Hair/hair_N.fbx`（るか）に付け替える。無い・知らない番号は `0` と同じ。サーバーは `avatar` をそのまま保存するので変更しない。
 - 位置は -4〜4。`eyeX` `browX` は左右の間隔（＋で広く）、`mouthX` は左右、`〜Y` は上下（＋で上）。
 
 ### 録画画面（`Recording/`）
@@ -161,7 +162,7 @@
 - `ApiClient`（イハ）：サーバー通信の共通部分。各自はこれを通して通信する。
 - `ShoutPlayer.Play(string userId, Action onComplete)`（らいと）：そのユーザーのキャラが叫び＋モーションを再生する。広場・バトルはこれを呼ぶだけ。
 - `ShoutCharacter`（らいと）：叫ばせたいキャラ（Humanoid・Tポーズ・+Z 向き）に付けるコンポーネント。`userId` を入れると、`ShoutPlayer.Play` でそのキャラが動く（付けていないと声だけ）。
-- `ShoutCharacter.SetFace(Face face)`（らいと）：`GET /users` の `avatar` を渡すと、顔がその内容になる。
+- `ShoutCharacter.SetFace(Face face)`（らいと）：`GET /users` の `avatar` を渡すと、顔がその内容になる。髪型（`hair`）も変わる（まっちゃん `Motion/Hair.cs`）。
 - `Passing.PassingSender.OnPassed`（けんじ）：`static event Action<string[]>`。新しくすれちがった相手の user_id が届くと呼ばれる。録画・キャラメイク画面にいる間は呼ばずに溜めておき、その画面を出た時にまとめて呼ぶ。バトル演出（らいと）はこれを購読する。`PassingSender` はアプリ起動時に自動で動くので、シーンに置かなくてよい。
 - `BattleDirector.Open(string[] userIds)`（らいと）：その相手と順に対戦演出を見せる。終わると元のシーンに戻る。広場の円形メニューの「ログ」（イハ `UI/BattleMenu.cs`）が再戦の後に呼ぶ。
 - すれちがった時は、`BattleNotice.Show(Action then)`（イハ `UI/BattleNotice.cs`）で「乱入者あらわる！」の演出（約2秒）を出してから演出に移る。
@@ -224,4 +225,3 @@ ngrok http --url=<固定ドメイン> 8000
 
 ## 未決事項（決まったら担当表へ移す）
 - 叫びの判定基準の中身 — まっちゃん
-- 髪型の選択 — るかの髪型8種類（`Art/Resources/Hair/hair_1.fbx`〜`hair_8.fbx`）はあるが、まだゲームで使われていない。案：`avatar` に `"hair": 番号` を足す（サーバーの変更は不要）。頭に付け替える表示は らいと（`Face.cs`・`ShoutCharacter.SetFace`）、選ぶ画面は イハ（`CharacterMake/`）、付き方（頭の骨・大きさ・初期の髪の番号）の確認は るか。担当と番号の決め方をチームで確認する
