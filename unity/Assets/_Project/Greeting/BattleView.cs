@@ -104,12 +104,15 @@ public class BattleView : MonoBehaviour
             var style = Style(look, TextAnchor.MiddleCenter);
             var font = Resources.Load<Font>(MoveFont(director.Shouting.trait));
             if (font != null) { style.font = font; style.fontStyle = FontStyle.Normal; }
+            FitOneLine(style, director.Title, titleRect.width - 40f);   // 長い技名は 2 行にせず、入る大きさまで小さくする（イハ）
             Text(titleRect, director.Title, style, look);
         }
         else
         {
             var look = dark ? HeadingDark : Heading;
-            Text(titleRect, director.Title, Style(look, TextAnchor.MiddleCenter), look);
+            var style = Style(look, TextAnchor.MiddleCenter);
+            FitOneLine(style, director.Title, titleRect.width - 40f);
+            Text(titleRect, director.Title, style, look);
         }
         Text(new Rect(20, 15, 300, 40), director.Caption, Style(Caption, TextAnchor.MiddleLeft), Caption);
 
@@ -193,6 +196,15 @@ public class BattleView : MonoBehaviour
         Box(shown, held ? BoxFill : ButtonFill);
         Text(shown, label, Style(Button, TextAnchor.MiddleCenter), Button);
         return PressButton.Tapped(area);   // GUI.Button はシミュレーターで押せないため（イハ）
+    }
+
+    // 1 行に入りきらなければ、入る大きさまで文字を小さくする（折り返さない）（イハ）
+    static void FitOneLine(GUIStyle style, string text, float width)
+    {
+        style.wordWrap = false;
+        if (string.IsNullOrEmpty(text)) return;
+        float needed = style.CalcSize(new GUIContent(text)).x;
+        if (needed > width && needed > 0f) style.fontSize = Mathf.Max(12, Mathf.FloorToInt(style.fontSize * width / needed));
     }
 
     // ふちと影の付いた文字
