@@ -51,7 +51,7 @@ public class RecordingScreen : MonoBehaviour
 
     // 【変更ポイント】キャラの映り方
     const float CameraFov = 40f, CameraDistance = 5f, CameraHeight = 0.73f;
-    const float PlazaShift = 0.2f; // 背景の広場を右へずらす量（画像の横幅に対して）
+    const float PlazaCenter = 0.77f; // 背景の噴水（画像の真ん中）を置く位置。画面の横幅に対して、右側の真ん中
     const float Half = 0.54f; // 画面の横幅のうち、左側（映像とセリフ）の割合
 
     void Start()
@@ -91,13 +91,13 @@ public class RecordingScreen : MonoBehaviour
         canvas.worldCamera = view;
         canvas.planeDistance = 30f;
         canvas.sortingOrder = -100; // 顔の目や口より先に描く
-        // 画面いっぱいに切り抜く。左側はパネルで隠れるので、噴水がキャラの後ろに来るように右へずらす
+        // 画面いっぱいに切り抜く。キャラメイク画面と同じく、噴水がキャラの真後ろに来るように右へずらす（左はパネルで隠れる）
         var plaza = Picture("rec_plaza").GetComponent<RawImage>();
         if (plaza.texture != null)
         {
             plaza.texture.wrapMode = TextureWrapMode.Mirror;
             float fit = (float)plaza.texture.width / plaza.texture.height / view.aspect; // 横長の画面ほど、上下を切る
-            plaza.uvRect = fit < 1f ? new Rect(-PlazaShift, (1f - fit) * 0.35f, 1f, fit) : new Rect(0.5f - 0.5f / fit - PlazaShift, 0f, 1f / fit, 1f);
+            plaza.uvRect = fit < 1f ? new Rect(0.5f - PlazaCenter, (1f - fit) * 0.35f, 1f, fit) : new Rect(0.5f - PlazaCenter / fit, 0f, 1f / fit, 1f);
         }
         shadow = Picture("rec_shadow");
 
