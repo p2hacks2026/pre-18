@@ -213,7 +213,6 @@ public class RecordingScreen : MonoBehaviour
     {
         if (Icon(new Rect(right - 52, 8, 52, 52), helpIcon, !busy)) helpOpen = !helpOpen;
         float width = right - left;
-        if (judging) Center(new Rect(left, 150, width, 60), "判定中" + new string('…', 1 + (int)(Time.time * 2f) % 3), null, 32);
         if (result == null) return;
 
         GUI.enabled = !helpOpen;
@@ -453,6 +452,7 @@ public class RecordingScreen : MonoBehaviour
         if (userId == "") { message = "先にキャラを作ってください"; busy = false; yield break; }
 
         judging = true;
+        CharacterScan.Begin(character != null ? character.gameObject : null, voice);   // 判定の間、キャラを分析している演出（イハ。前は「判定中…」の文字）
         message = "送信中…（判定に少し時間がかかります）";
         var form = new WWWForm();
         form.AddBinaryData("video", File.ReadAllBytes(videoPath), "video.mp4", "video/mp4");
@@ -461,6 +461,7 @@ public class RecordingScreen : MonoBehaviour
         using var upload = UnityWebRequest.Post(url + "/media/" + userId, form);
         yield return Request(upload);
         judging = false;
+        CharacterScan.End(upload.result == UnityWebRequest.Result.Success);
         if (upload.result != UnityWebRequest.Result.Success)
         {
             Fail(upload);
