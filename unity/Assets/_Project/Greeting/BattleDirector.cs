@@ -284,8 +284,8 @@ public class BattleDirector : MonoBehaviour
         left.transform.rotation = Quaternion.Euler(0, 90, 0);    // 向かい合う
         right.transform.rotation = Quaternion.Euler(0, 270, 0);
         Wide();
-        // 自分が勝つ時だけ、半分の確率で効果音を鳴らす（dice とは別のサイコロ。演出の振り順を変えない）
-        if (won && Random.value < 0.5f)
+        // 自分が勝つ時だけ、30%の確率で効果音を鳴らす（dice とは別のサイコロ。演出の振り順を変えない）
+        if (won && Random.value < 0.3f)
         {
             var clip = Resources.Load<AudioClip>("WinSound");
             if (clip != null)
