@@ -98,3 +98,4 @@
 - Gemini API（gemini-3.5-flash-lite）
 - ngrok（サーバーの公開）
 - Suno（BGM）、効果音ラボ（効果音）、Google Fonts（技名のフォント）
+- Claude Code
