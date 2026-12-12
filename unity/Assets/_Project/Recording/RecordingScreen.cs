@@ -484,7 +484,11 @@ public class RecordingScreen : MonoBehaviour
     void Fail(UnityWebRequest request)
     {
         var detail = request.downloadHandler?.text ?? "";
-        message = $"送信に失敗：{request.error}（{request.responseCode}）{detail.Substring(0, Mathf.Min(detail.Length, 80))}";
+        // サーバーや ngrok が止まっている時は、本文がエラーのページ（HTML）になる。そのまま出すと読めないので、言いかえる
+        if (request.result == UnityWebRequest.Result.ConnectionError || detail.TrimStart().StartsWith("<") || detail.Contains("ERR_NGROK"))
+            message = "サーバーにつながりません。けんじにサーバーが動いているか聞いてください";
+        else
+            message = $"送信に失敗：{request.error}（{request.responseCode}）{detail.Substring(0, Mathf.Min(detail.Length, 80))}";
         Debug.LogWarning("[Recording] " + message);
         busy = false;
     }
