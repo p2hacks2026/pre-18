@@ -39,6 +39,32 @@ public class BattleDirector : MonoBehaviour
     static string returnScene;                                   // 演出の後に戻るシーン
 
     ShoutCharacter left, right;
+
+    // 手元の光とポーズ（イハ）。番が終わっても光を持ったまま、相手の番の間もためている。設定は BattlePoseSettings
+    class Charger
+    {
+        public ShoutCharacter who;
+        public BattlePoser poser;
+        public SkillEffect orb;
+        public float size;
+        public bool growing;     // 自分の番で、光が大きくなっている間
+        Transform handL, handR;
+
+        public Vector3 Hands
+        {
+            get
+            {
+                if (handL == null)
+                {
+                    var animator = who.GetComponent<Animator>();
+                    handL = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                    handR = animator.GetBoneTransform(HumanBodyBones.RightHand);
+                }
+                return (handL.position + handR.position) * 0.5f;
+            }
+        }
+    }
+    Charger leftCharge, rightCharge;
     Vector3 cameraPosition, cameraTarget, cameraBase;
     float shake;                    // カメラの揺れの大きさ
     readonly List<SkillEffect> effects = new List<SkillEffect>();
@@ -168,6 +194,8 @@ public class BattleDirector : MonoBehaviour
         right.Tint(rightColor);
         left.SetFace(leftFace);
         right.SetFace(rightFace);
+        leftCharge = NewCharger(left, battle.me.effect, leftColor);
+        rightCharge = NewCharger(right, battle.opponent.effect, rightColor);
 
         // 遭遇：暗転が回りながら開いて、2 人が見える（イハ：前の「！」は SceneFade の演出に置きかえた）
         Wide();
@@ -176,8 +204,8 @@ public class BattleDirector : MonoBehaviour
         yield return SceneFade.Reveal();
         yield return new WaitForSeconds(0.5f);
 
-        yield return Turn(left, battle.me, -Spread, leftColor);
-        yield return Turn(right, battle.opponent, Spread, rightColor);
+        yield return Turn(leftCharge, battle.me, -Spread);
+        yield return Turn(rightCharge, battle.opponent, Spread);
 
         bool won = string.IsNullOrEmpty(battle.winner_id) ? battle.me.total >= battle.opponent.total
                                                           : battle.winner_id == battle.me.user_id;
@@ -199,6 +227,12 @@ public class BattleDirector : MonoBehaviour
         right.transform.rotation = Quaternion.Euler(0, 270, 0);
         Wide();
         yield return new WaitForSeconds(0.6f);
+
+        // ためていた光を放って、発射のポーズになる（イハ）
+        ClearEffects();
+        leftCharge.orb = rightCharge.orb = null;
+        leftCharge.poser.Set(BattlePoser.State.Fire);
+        rightCharge.poser.Set(BattlePoser.State.Fire);
 
         var a = new Vector3(-Spread + 0.4f, 1.05f, 0);
         var b = new Vector3(Spread - 0.4f, 1.05f, 0);
@@ -248,6 +282,8 @@ public class BattleDirector : MonoBehaviour
         }
         Impact(1f, 0.35f);
         ClearEffects();
+        leftCharge.poser.Set(BattlePoser.State.None);   // 撃ち終わったら立ち姿にもどる（イハ）
+        rightCharge.poser.Set(BattlePoser.State.None);
 
         // 負けた方が吹き飛ぶ
         var loser = (won ? right : left).transform;
@@ -282,13 +318,42 @@ public class BattleDirector : MonoBehaviour
         ClearEffects();
         Shouting = null;
         Flash = shake = 0f;
+        foreach (var c in new[] { leftCharge, rightCharge })
+            if (c != null) { c.orb = null; c.poser.Set(BattlePoser.State.None); }
+        leftCharge = rightCharge = null;
         if (left == null) return;
         left.transform.SetPositionAndRotation(new Vector3(-Spread, 0, 0), Quaternion.Euler(0, 135f, 0));
         right.transform.SetPositionAndRotation(new Vector3(Spread, 0, 0), Quaternion.Euler(0, 225f, 0));
     }
 
-    IEnumerator Turn(ShoutCharacter character, BattleData.Fighter fighter, float x, Color color)
+    // 手元の光とポーズを用意する（イハ）。初めから小さくためている
+    Charger NewCharger(ShoutCharacter who, string effect, Color color)
     {
+        var poser = who.GetComponent<BattlePoser>();
+        if (poser == null) poser = who.gameObject.AddComponent<BattlePoser>();
+        poser.effect = effect;   // 技の種類で発射のポーズが変わる（試作。BattlePoseSettings の Fire By Effect）
+        var charger = new Charger { who = who, poser = poser, orb = NewEffect(effect, color), size = BattlePoseSettings.Current.idleCharge };
+        poser.Set(BattlePoser.State.Charge);
+        return charger;
+    }
+
+    // 光を毎フレーム手元に描く（イハ）。番の人は大きくなり、ほかの人は今の大きさのまま脈打つ
+    void Update()
+    {
+        var s = BattlePoseSettings.Current;
+        foreach (var c in new[] { leftCharge, rightCharge })
+        {
+            if (c == null || c.orb == null) continue;
+            if (c.growing) c.size = Mathf.Min(c.size + s.growPerSec * Time.deltaTime, s.maxCharge);
+            bool show = c.growing || s.keepCharge;
+            float pulse = c.growing ? 1f : 1f + s.pulse * Mathf.Sin(Time.time * 6f + (c == leftCharge ? 0f : 1.7f));
+            c.orb.Charge(c.Hands, show ? c.size * pulse : 0f);
+        }
+    }
+
+    IEnumerator Turn(Charger charger, BattleData.Fighter fighter, float x)
+    {
+        var character = charger.who;
         Focus(x);
         Caption = fighter.name;
         Title = fighter.move_name;
@@ -301,20 +366,17 @@ public class BattleDirector : MonoBehaviour
         bool done = false;
         if (string.IsNullOrEmpty(fighter.user_id)) done = true;
         else ShoutPlayer.Play(fighter.user_id, () => done = true);
-        // 叫んでいる間、手元の光が大きくなる
-        var charge = NewEffect(fighter.effect, color);
-        var animator = character.GetComponent<Animator>();
-        var handL = animator.GetBoneTransform(HumanBodyBones.LeftHand);
-        var handR = animator.GetBoneTransform(HumanBodyBones.RightHand);
+        // 叫んでいる間、手元の光が大きくなる（描くのは Update。光を残さない設定なら、0 から大きくする）
+        if (!BattlePoseSettings.Current.keepCharge) charger.size = 0f;
+        charger.growing = true;
         while (!done || Time.time - start < MinTurnSec)
         {
-            charge.Charge((handL.position + handR.position) * 0.5f, Mathf.Min((Time.time - start) * 0.12f, 0.45f));
             shake = Mathf.Max(shake, Mathf.Min((Time.time - start) * 0.006f, 0.025f));
             yield return null;
         }
+        charger.growing = false;
         character.userId = "";
         Impact(0.8f, 0.15f);
-        ClearEffects();
 
         Title = Caption = "";
         Shouting = null;
