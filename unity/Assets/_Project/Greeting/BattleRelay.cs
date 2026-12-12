@@ -15,7 +15,7 @@ public class BattleRelay : MonoBehaviour
     static readonly Color LiveRed = new Color(0.88f, 0.12f, 0.12f);
     // ===================================================================
 
-    /// <summary>映す角度 1 つ：カメラの位置、見る所、下に出す文字</summary>
+    // 映す角度 1 つ：カメラの位置、見る所、下に出す文字
     public struct Shot
     {
         public Vector3 position, target;

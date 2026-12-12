@@ -1,9 +1,7 @@
 using UnityEngine;
 
-// 担当：イハ。広場の丸いメニューボタンの「位置」と「大きさ」。
-// Project の Assets/_Project/UI/Resources/BattleMenuSettings をクリックすると、右の Inspector で変えられる。
-// 遊んでいる間に変えても、すぐ画面に出る（遊ぶのを止めても、ここで変えた数字は残る）。
-// 座標は「画面の高さを 400、左上を (0, 0)」とした値（BattleMenu と同じ）。
+// 担当：イハ。広場の丸いメニューボタンの位置と大きさ（Resources/BattleMenuSettings を Inspector で編集）。
+// 再生中に変えてもすぐ反映される。座標は画面の高さを 400 にした値。
 [CreateAssetMenu(fileName = "BattleMenuSettings", menuName = "Battle/Menu Settings")]
 public class BattleMenuSettings : ScriptableObject
 {

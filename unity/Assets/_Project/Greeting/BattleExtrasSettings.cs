@@ -13,7 +13,7 @@ public class BattleExtrasSettings : ScriptableObject
         [Tooltip("1 回のバトルで出る確率（0〜1）")][Range(0f, 1f)] public float chance = 0.5f;
         [Tooltip("試す時用：オンにすると毎回出る")] public bool always;
 
-        /// <summary>今回のバトルで出すか。サイコロは、使わない設定でも必ず 1 回振る（端末ごとに設定が違っても、ほかの演出の結果がずれない）</summary>
+        // 今回のバトルで出すか。サイコロは、使わない設定でも必ず 1 回振る（端末ごとに設定が違っても、ほかの演出の結果がずれない）
         public bool Roll(System.Random dice)
         {
             float value = (float)dice.NextDouble();
@@ -21,10 +21,9 @@ public class BattleExtrasSettings : ScriptableObject
         }
     }
 
-    /// <summary>
-    /// この対戦だけのサイコロ。2 人の技名・点数などから決まるので、撮り直すまでは毎回同じ演出になる。
-    /// 自分と相手を入れかえても同じ値になるので、相手のスマホでも同じ演出になる
-    /// </summary>
+    // この対戦だけのサイコロ。2 人の技名・点数などから決まるので、撮り直すまでは毎回同じ演出になる。
+
+    // 自分と相手を入れかえても同じ値になるので、相手のスマホでも同じ演出になる
     public static System.Random DiceFor(BattleData battle)
     {
         string a = Sign(battle.me), b = Sign(battle.opponent);
@@ -36,6 +35,9 @@ public class BattleExtrasSettings : ScriptableObject
         static string Sign(BattleData.Fighter f) =>
             $"{f.user_id}/{f.move_name}/{f.effect}/{f.level}/{f.spirit}/{f.luck}/{f.total}";
     }
+
+    [Header("デバッグ：3倍の演出（発表用の試作）が、ふつうのバトルで出る確率。▶ Special Beam を開くと、使う・確率・毎回出す。ふだんは Enabled をオフ（K キーの時だけ出る）")]
+    public Extra specialBeam = new Extra { enabled = false, chance = 0f };
 
     [Header("観客（今まで戦った人が会場の両わきで応援し、激突の衝撃で吹き飛ぶ。▶ Audience を開くと、使う・確率・毎回出す）")]
     public Extra audience = new Extra { chance = 0.2f };
@@ -130,7 +132,7 @@ public class BattleExtrasSettings : ScriptableObject
 
     static BattleExtrasSettings loaded;
 
-    /// <summary>Resources の設定。無ければ、ここに書いた初めの値で動く</summary>
+    // Resources の設定。無ければ、ここに書いた初めの値で動く
     public static BattleExtrasSettings Current
     {
         get

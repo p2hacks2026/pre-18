@@ -37,7 +37,7 @@ public class BattleClash : MonoBehaviour
         instance.Build(leftColor, rightColor);
     }
 
-    /// <summary>at はぶつかっている所。push は ＋1 で左が押し切り、－1 で右が押し切り</summary>
+    // at はぶつかっている所。push は ＋1 で左が押し切り、－1 で右が押し切り
     public static void Set(Vector3 at, float push)
     {
         if (instance == null) return;
@@ -46,7 +46,7 @@ public class BattleClash : MonoBehaviour
         instance.gameObject.SetActive(true);
     }
 
-    /// <summary>派手さの倍率（覚醒・封印の後などに上げる）</summary>
+    // 派手さの倍率（覚醒・封印の後などに上げる）
     public static void Boost(float strength)
     {
         if (instance != null) instance.strength = strength;

@@ -389,3 +389,6 @@ crashlytics-build.properties
 
 # Claude Code 個人設定
 CLAUDE.local.md
+
+# デバッグのボットの動画と声（各 PC に置く。Git に上げない）
+/unity/DebugBot/

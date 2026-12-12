@@ -10,10 +10,10 @@ public class BattlePoser : MonoBehaviour
 {
     public enum State { None, Charge, Fire, Raise }   // Raise：両手を上に（元気を集める。イハ）
 
-    /// <summary>この人の技の種類（bullet / beam / wave）。発射のポーズを選ぶのに使う（BattleDirector が入れる）</summary>
+    // この人の技の種類（bullet / beam / wave）。発射のポーズを選ぶのに使う（BattleDirector が入れる）
     public string effect;
 
-    /// <summary>押し合いの具合（BattleDirector が激突の間に入れる）。＋1 で押し切っている（前のめり）、－1 で押されている（のけぞる）</summary>
+    // 押し合いの具合（BattleDirector が激突の間に入れる）。＋1 で押し切っている（前のめり）、－1 で押されている（のけぞる）
     public float push;
     float pushShown;   // 画面に出している具合（push に少しずつ近づける）
 
@@ -37,7 +37,7 @@ public class BattlePoser : MonoBehaviour
 
     void Awake() => character = GetComponent<ShoutCharacter>();
 
-    /// <summary>ポーズを切りかえる。None で立ち姿にもどす</summary>
+    // ポーズを切りかえる。None で立ち姿にもどす
     public void Set(State next)
     {
         if (next == state) return;
@@ -206,7 +206,7 @@ public class BattlePoser : MonoBehaviour
         stance = 0.1f, hand = new Vector3(0.3f, 0.85f, 0f), elbow = new Vector3(0.25f, 1.17f, 0f),
     };
 
-    /// <summary>決めたポーズ（Shape）を 33 点の形にする（観客の BattleFan も使う）</summary>
+    // 決めたポーズ（Shape）を 33 点の形にする（観客の BattleFan も使う）
     public static Vector3[] Build(BattlePoseSettings.Shape s)
     {
         var p = new Vector3[33];

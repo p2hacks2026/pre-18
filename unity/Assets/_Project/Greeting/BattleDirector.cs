@@ -27,6 +27,9 @@ public class BattleDirector : MonoBehaviour
     public BattleData.Fighter Shouting { get; private set; } // 技名を出している人（フォントを選ぶ）
     public int Step { get; private set; }        // 0 まだ / 1 レベル / 2 ＋気合 / 3 ＋運と合計 / 4 勝者とキロク
     public bool Finished { get; private set; }
+    public bool HideScore { get; private set; }   // 3倍の演出の間は、点数の箱を隠す（イハ：発表用の試作）
+    public float OpponentBoxGone { get; private set; }   // 3倍の演出で、相手の点数の箱が吹き飛ぶ（0 そのまま → 1 消えた）
+    public bool HideMyScore { get; private set; }   // 3倍の演出の間は、自分の点数の箱も出さない（決着の画面で出す）
     // 演出で足した点数（イハ）：覚醒・がんばれコールなど。点数の箱に 1 行ずつ出し、合計にも足して見せる
     readonly List<(string label, int points)> bonusMe = new List<(string, int)>(), bonusOpponent = new List<(string, int)>();
     public IReadOnlyList<(string label, int points)> BonusLines(bool me) => me ? bonusMe : bonusOpponent;
@@ -97,6 +100,7 @@ public class BattleDirector : MonoBehaviour
     readonly BattleAudience audience = new BattleAudience();   // 観客（イハ）
     BattleAura leftAura, rightAura;   // 2 人のオーラ（イハ）。演出で点数を足した人だけ。足した点数が多いほど大きい
     bool auraGone;                    // 負けて吹き飛んだ後は、もう出さない
+    bool specialBeam;                 // 発表用の試作（イハ）：3倍の演出。BattleSpecialBeam
     readonly BattleAudience island = new BattleAudience();     // 島で応援する人（イハ）。衝撃では吹き飛ばない
     System.Random dice;   // この対戦だけのサイコロ（イハ）。撮り直すまで同じ演出になる。振る順番を変えないこと
     Vector3 cameraPosition, cameraTarget, cameraBase;
@@ -112,6 +116,7 @@ public class BattleDirector : MonoBehaviour
         pending.Clear();
         returnScene = null;
         local = null;
+        BattleSpecialBeam.ForceOnce = false;   // 3倍の演出は、遊びはじめは必ずオフ（イハ）
         Passing.PassingSender.OnPassed -= Enqueue;
         Passing.PassingSender.OnPassed += Enqueue;
     }
@@ -157,6 +162,7 @@ public class BattleDirector : MonoBehaviour
     public void Next()
     {
         local = null;   // すれちがいの人の番になったら、ネッシー戦は終わり
+        BattleSpecialBeam.ForceOnce = false;   // 次の人は、ふつうのバトル（イハ）
         otherId = pending.Dequeue();
         Replay();
     }
@@ -171,6 +177,7 @@ public class BattleDirector : MonoBehaviour
     public void Close()
     {
         local = null;
+        BattleSpecialBeam.ForceOnce = false;
         var scene = returnScene;
         returnScene = null;
         SceneFade.Load(scene);
@@ -225,6 +232,10 @@ public class BattleDirector : MonoBehaviour
 
     IEnumerator Run(BattleData battle)
     {
+        // 3倍の演出（イハ：発表用の試作）：K キー、またはデバッグの出現率（BattleExtrasSettings の Special Beam）の時だけ。
+        // 出現率のサイコロは対戦のサイコロとは別に振る（ほかの演出の結果を変えない）。ネッシー戦では出さない
+        specialBeam = !NessieBattle.IsNessie(battle) && (BattleSpecialBeam.Is(battle.me) || BattleExtrasSettings.Current.specialBeam.Roll(new System.Random()));
+        if (specialBeam) battle = BattleSpecialBeam.Prepare(battle);   // 見せる用のデータ（自分は 15 点、勝つのは自分）
         Battle = battle;
         Black = 1f;
         leftColor = LeftColor;
@@ -244,7 +255,7 @@ public class BattleDirector : MonoBehaviour
         right.SetFace(rightFace);
         bool nessie = NessieBattle.IsNessie(battle);   // ネッシー戦：右はネッシーの見た目。運と演出の加点は無し（イハ）
         if (nessie) NessieBattle.Dress(right); else NessieBattle.Undress(right);
-        leftCharge = NewCharger(left, battle.me.effect, leftColor);
+        leftCharge = NewCharger(left, battle.me.effect, specialBeam ? BattleSpecialBeam.Blue : leftColor);
         rightCharge = NewCharger(right, battle.opponent.effect, rightColor);
 
         // ランダムの演出（イハ）：まだ暗いうちに観客を並べる
@@ -266,6 +277,7 @@ public class BattleDirector : MonoBehaviour
 
         bool won = string.IsNullOrEmpty(battle.winner_id) ? battle.me.total >= battle.opponent.total
                                                           : battle.winner_id == battle.me.user_id;
+        if (specialBeam) won = true;
         yield return Clash(battle, won);
         BattleRelay.Stop();
 
@@ -305,7 +317,7 @@ public class BattleDirector : MonoBehaviour
 
         var a = new Vector3(-Spread + 0.4f, 1.05f, 0);
         var b = new Vector3(Spread - 0.4f, 1.05f, 0);
-        var mine = NewEffect(battle.me.effect, leftColor);
+        var mine = NewEffect(battle.me.effect, specialBeam ? BattleSpecialBeam.Blue : leftColor);
         var theirs = NewEffect(battle.opponent.effect, rightColor);
         var core = NewEffect("bullet", Color.yellow); // ぶつかっている所の光
         float x = 0f;
@@ -316,7 +328,7 @@ public class BattleDirector : MonoBehaviour
         bool genki = extras.genki.Roll(dice);
         bool relay = extras.relay.Roll(dice);
         bool seal = extras.seal.Roll(dice);
-        if (NessieBattle.IsNessie(battle)) awaken = cheer = genki = relay = seal = false;   // ネッシー戦は加点なし（サイコロは同じ順に振っておく）
+        if (NessieBattle.IsNessie(battle) || specialBeam) awaken = cheer = genki = relay = seal = false;   // ネッシー戦・3倍の演出は加点なし（サイコロは同じ順に振っておく）
         void Draw(float tipA, float tipB, float coreSize)
         {
             mine.Fire(a, new Vector3(tipA, a.y, 0));
@@ -374,7 +386,8 @@ public class BattleDirector : MonoBehaviour
 
         var me = battle.me;
         var you = battle.opponent;
-        for (int step = 1; step <= 3; step++)
+        if (specialBeam) yield return SpecialBeam();   // 発表用の試作（イハ）
+        else for (int step = 1; step <= 3; step++)
         {
             if (step == 1 && seal) yield return Seal();       // ランダムの演出（イハ）
             if (step == 2 && cheer) yield return Cheer();
@@ -638,6 +651,198 @@ public class BattleDirector : MonoBehaviour
             Impact(1f, 0.3f);
         }
 
+        // 3倍の必殺技（イハ：発表用の試作）：15 点のまま手元まで押しこまれ、
+        // 3倍で真っ赤に燃え、録った叫びを流しながら光をためて放ち、＋150 して押し返す。その間は点数の箱を隠す
+        IEnumerator SpecialBeam()
+        {
+            // 1. レベル → 気合 → 運：点数が出るたびに、じわじわ押しこまれる（拮抗して負けている）
+            float[] backs = { -0.5f, -0.8f, -1.0f };
+            for (int step = 1; step <= 3; step++)
+            {
+                Step = step;
+                float from = x;
+                for (float t = 0; t < 1.2f; t += Time.deltaTime)
+                {
+                    x = Mathf.Lerp(from, backs[step - 1], Mathf.SmoothStep(0f, 1f, t / 0.9f)) + 0.05f * Mathf.Sin(Time.time * 25f);
+                    shake = Mathf.Max(shake, 0.03f + 0.01f * step);
+                    glow = 1f + 0.12f * step;   // 相手の技が勝っていて、ぶつかる光がふくらむ
+                    Draw(x, x, 0.65f);
+                    yield return null;
+                }
+            }
+
+            // 2. 手元まで押しこまれる：苦しい顔に寄る
+            var keepPosition = cameraPosition;
+            var keepTarget = cameraTarget;
+            var head = left.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Head);
+            var face = head != null ? head.position : left.transform.position + Vector3.up * 1.5f;
+            cameraTarget = face + new Vector3(0.25f, -0.15f, 0f);
+            cameraPosition = face + new Vector3(1.1f, -0.15f, -1.4f);
+            Snap();
+            for (float t = 0; t < 1.3f; t += Time.deltaTime)
+            {
+                x = Mathf.Lerp(-1.0f, -1.1f, t / 1.3f) + 0.03f * Mathf.Sin(Time.time * 30f);
+                shake = 0.06f;
+                Draw(x, x, 0.7f);
+                yield return null;
+            }
+
+            // 3. 3倍：点数の箱を隠し、体が真っ赤に燃える（大きな赤いオーラと火花）
+            HideScore = true;
+            HideMyScore = true;   // 自分の箱はじゃまなので、決着の画面まで出さない
+            bonusMe.Add((BattleSpecialBeam.BonusLabel, BattleSpecialBeam.Bonus));   // 見せる用（Prepare で勝つのは自分にしてある）。オーラが大きくなる
+            if (leftAura != null) Destroy(leftAura.gameObject);
+            leftAura = BattleAura.Attach(left, BattleSpecialBeam.Red, extras.auraBase);
+            var body = left.transform.position + Vector3.up * 1f;
+            cameraTarget = body + new Vector3(0.3f, 0.1f, 0f);
+            cameraPosition = body + new Vector3(1.2f, 0.1f, -2.4f);
+            Snap();
+            Impact(1f, 0.3f);
+            const float boost = 1.8f;
+            BattleSpecialBeam.Boost(boost);
+            BattleCutIn.Play(BattleSpecialBeam.BoostText, BattleSpecialBeam.BoostSub, BattleSpecialBeam.Red, boost);
+            for (float t = 0; t < boost; t += Time.deltaTime)
+            {
+                BattleSpecialBeam.Spark(body, BattleSpecialBeam.Red, 8, 3f);
+                x = Mathf.Lerp(-1.1f, -0.95f, t / boost) + 0.04f * Mathf.Sin(Time.time * 30f);   // 少しだけ押しもどす
+                shake = 0.08f;
+                Draw(x, x, 0.75f);
+                yield return null;
+            }
+
+            // 4. ためる：録った叫びを流しながら、両手に青い光をためる。カメラはゆっくり回りこむ
+            //    再現映像（Resources/SpecialBeam/Replay）があれば、ためる所は映像に置きかえる（映像の音を流すので、録った叫びは流さない）
+            var replay = BattleSpecialBeam.ReplayClip;
+            if (replay != null)
+            {
+                x = -0.95f;
+                Draw(x, x, 0.75f);
+                yield return BattleSpecialBeam.PlayReplay(replay);
+            }
+            else
+            {
+                const float chant = 2.6f;
+                bool shouting = !string.IsNullOrEmpty(me.user_id);
+                if (shouting) { left.userId = me.user_id; ShoutPlayer.Play(me.user_id, () => { }); }
+                else BotMatchDebug.Shout(Battle, me, left);   // デモ（イハ）：サーバーなしの時は、送られた声と動画の動き
+                leftCharge.poser.Set(BattlePoser.State.Charge);
+                BattleSpecialBeam.Chant(chant);
+                var orb = NewEffect("beam", BattleSpecialBeam.Blue);
+                Flash = 0.5f;
+                for (float t = 0; t < chant; t += Time.deltaTime)
+                {
+                    float k = t / chant;
+                    float turn = Mathf.Lerp(-0.4f, 0.5f, k);
+                    cameraTarget = body + new Vector3(0.3f, 0.1f, 0f);
+                    cameraPosition = body + new Vector3(Mathf.Sin(turn) * 2.6f, 0.1f + 0.3f * k, -Mathf.Cos(turn) * 2.6f);
+                    var hands = leftCharge.Hands;
+                    orb.Charge(hands, Mathf.Lerp(0.1f, 0.6f, k) * (1f + 0.08f * Mathf.Sin(Time.time * 30f)));
+                    BattleSpecialBeam.Spark(body, BattleSpecialBeam.Red, 5, 3f);
+                    BattleSpecialBeam.Spark(hands, BattleSpecialBeam.Blue, 3, 1.2f);
+                    x = -0.95f + 0.03f * Mathf.Sin(Time.time * 30f);
+                    shake = Mathf.Lerp(0.03f, 0.1f, k);   // ためるほど地面がゆれる
+                    Draw(x, x, 0.75f);
+                    yield return null;
+                }
+                orb.Charge(leftCharge.Hands, 0f);
+            }
+
+            // 5. 放つ：肩ごしに、青い光が相手の技をのみこんでいく
+            leftCharge.poser.Set(BattlePoser.State.Fire);
+            BattleSpecialBeam.Fire(2.6f);
+            Impact(1f, 0.5f);
+            glow = 2.8f;
+            cameraPosition = new Vector3(-2.9f, 1.35f, -1.5f);
+            cameraTarget = new Vector3(0.6f, 1.05f, 0f);
+            Snap();
+            for (float t = 0; t < 1.1f; t += Time.deltaTime)
+            {
+                x = Mathf.Lerp(-0.95f, -0.6f, t / 1.1f) + 0.06f * Mathf.Sin(Time.time * 40f);
+                shake = Mathf.Max(shake, 0.14f);
+                BattleSpecialBeam.Spark(new Vector3(x, 1.05f, 0f), BattleSpecialBeam.Blue, 10, 4f);
+                Draw(x, x, 0.95f);
+                yield return null;
+            }
+
+            // 6. 押し返す：だんだん速くなって、ぶつかる所で爆発を重ねながら相手の手元まで
+            cameraPosition = keepPosition + new Vector3(0f, -0.1f, -0.9f);
+            cameraTarget = keepTarget;
+            float from2 = x, nextBoom = 0f;
+            for (float t = 0; t < 1.8f; t += Time.deltaTime)
+            {
+                float k = t / 1.8f;
+                x = Mathf.Lerp(from2, b.x - 0.15f, k * k) + 0.04f * Mathf.Sin(Time.time * 40f);
+                shake = Mathf.Max(shake, 0.12f);
+                BattleSpecialBeam.Spark(new Vector3(x, 1.05f, 0f), BattleSpecialBeam.Blue, 12, 5f);
+                if (t >= nextBoom) { BattleBoom.Spawn(new Vector3(x, 1.05f, 0f), BattleSpecialBeam.Blue, 0.5f); nextBoom += 0.45f; }
+                Draw(x, x, Mathf.Lerp(0.95f, 1.3f, k));
+                yield return null;
+            }
+            left.userId = "";
+            HideScore = false;   // 相手の箱を出して、吹き飛ばす（自分の箱は決着の画面まで隠したまま）
+        }
+
+        // 3倍の演出の決着（イハ：発表用の試作）：光線が相手をのみこんで画面の外までのび、相手の点数の箱が吹き飛び、相手は空のかなたで星になる
+        if (specialBeam)
+        {
+            BattleClash.End();
+            theirs.Fire(b, b);   // 相手の技は消える
+            core.Charge(b, 0f);
+            rightCharge.poser.Set(BattlePoser.State.None);
+            if (rightAura != null) Destroy(rightAura.gameObject);
+            auraGone = false;   // 自分の赤いオーラは残す
+            var foe = right.transform;
+            var foeHome = foe.position;
+            var away = new Vector3(0.45f, 0.55f, 1f).normalized;   // 右上の奥へ飛んでいく
+            BattleBoom.Spawn(foeHome + Vector3.up * 1f, rightColor, 1.6f);
+            Impact(1f, 0.5f);
+            cameraPosition = new Vector3(-0.5f, 1.3f, -6.5f);   // 引いて、光線が画面の外へ抜けるのを見せる
+            cameraTarget = new Vector3(1.2f, 1.4f, 0f);
+            Snap();
+            var sky = foeHome + away * 32f;   // 相手が星になる所（右上の空のかなた）
+            const float fly = 2.2f;
+            bool lookUp = false;
+            for (float t = 0; t < fly; t += Time.deltaTime)
+            {
+                float k = t / fly;
+                float tip = Mathf.Lerp(b.x, 16f, Mathf.Clamp01(t / 0.35f));
+                mine.Fire(a, new Vector3(tip, a.y, 0f));
+                BattleSpecialBeam.Spark(new Vector3(Random.Range(a.x + 0.5f, Mathf.Min(tip, 8f)), a.y, 0f), BattleSpecialBeam.Blue, 6, 2.5f);
+                OpponentBoxGone = Mathf.Clamp01(t / 0.9f);
+                // はじめは速く、空のかなたに近づくほどゆっくり（最後は星になる所で止まる）
+                foe.position = Vector3.Lerp(foeHome, sky, 1f - Mathf.Pow(1f - k, 2.4f));
+                foe.rotation = Quaternion.Euler(0, 270, 0) * Quaternion.Euler(-720f * t, 0, 200f * t);
+                // 途中で空のかなたを見上げる。カメラを止めて、星と相手の位置がずれないようにする
+                if (!lookUp && t > 0.7f)
+                {
+                    lookUp = true;
+                    cameraPosition = new Vector3(0f, 1.2f, -5f);
+                    cameraTarget = sky;
+                    Snap();
+                }
+                shake = lookUp ? 0f : Mathf.Max(shake, 0.15f);
+                yield return null;
+            }
+            // 光線が消え、相手の体のまん中で「キラーン」と星になる
+            mine.Fire(a, a);
+            leftCharge.poser.Set(BattlePoser.State.None);
+            var starAt = foe.position + Vector3.up;
+            var bodies = foe.GetComponentsInChildren<Renderer>();
+            if (bodies.Length > 0)
+            {
+                var bounds = bodies[0].bounds;
+                foreach (var r in bodies) bounds.Encapsulate(r.bounds);
+                starAt = bounds.center;
+            }
+            shake = 0f;
+            BattleSpecialBeam.Twinkle(starAt);
+            foe.position = foeHome + Vector3.down * 100f;   // 星になった後は見えない所へ（「もう一度」で元に戻る）
+            for (float t = 0; t < 1.6f; t += Time.deltaTime) yield return null;
+            ClearEffects();
+            HideMyScore = false;   // 決着の画面で、自分の箱（＋150・合計 165）を出す
+            yield break;
+        }
+
         // 押し切る
         float end = won ? b.x : a.x, start = x;
         for (float t = 0; t < 0.35f; t += Time.deltaTime)
@@ -698,6 +903,10 @@ public class BattleDirector : MonoBehaviour
         BattleFanCutIn.Stop();
         BattleRelay.Stop();
         BattleSeal.Stop();
+        BattleSpecialBeam.Stop();
+        HideScore = false;
+        OpponentBoxGone = 0f;
+        HideMyScore = false;
         BattleClash.End();
         if (leftAura != null) Destroy(leftAura.gameObject);
         if (rightAura != null) Destroy(rightAura.gameObject);
@@ -731,6 +940,9 @@ public class BattleDirector : MonoBehaviour
     // 光を毎フレーム手元に描く（イハ）。番の人は大きくなり、ほかの人は今の大きさのまま脈打つ
     void Update()
     {
+        // デバッグ（イハ：発表用の試作）：K キーで、今の対戦を 3倍の演出でやり直す
+        var keys = UnityEngine.InputSystem.Keyboard.current;
+        if (keys != null && keys.kKey.wasPressedThisFrame) { BattleSpecialBeam.ForceOnce = true; BattleStage.Rebuild("鉄骨"); Replay(); }   // 会場は必ず鉄骨のステージ
         // オーラの大きさ：足した点数が多いほど大きい（イハ）
         var extras = BattleExtrasSettings.Current;
         // 点数を足した人にだけ出す（ふつうはオーラなし）
@@ -768,10 +980,11 @@ public class BattleDirector : MonoBehaviour
         if (string.IsNullOrEmpty(fighter.user_id)) done = true;
         else ShoutPlayer.Play(fighter.user_id, () => done = true);
         if (Battle != null && fighter == Battle.opponent && NessieBattle.IsNessie(Battle)) NessieBattle.Roar(character.transform);   // ネッシーの「ボォォォ」（イハ）
+        float botVoice = BotMatchDebug.Shout(Battle, fighter, character);   // デバッグのボットの声と動き（イハ）。ボットでなければ 0
         // 叫んでいる間、手元の光が大きくなる（描くのは Update。光を残さない設定なら、0 から大きくする）
         if (!BattlePoseSettings.Current.keepCharge) charger.size = 0f;
         charger.growing = true;
-        while (!done || Time.time - start < MinTurnSec)
+        while (!done || Time.time - start < Mathf.Max(MinTurnSec, botVoice))
         {
             shake = Mathf.Max(shake, Mathf.Min((Time.time - start) * 0.006f, 0.025f));
             yield return null;
