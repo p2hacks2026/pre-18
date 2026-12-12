@@ -243,7 +243,7 @@ public class CharacterMakeScreen : MonoBehaviour
         return style;
     }
 
-    static bool Hit(Rect r) => GUI.Button(r, GUIContent.none, GUIStyle.none);
+    static bool Hit(Rect r) => PressButton.Tapped(r);   // GUI.Button はシミュレーター（Input System だけの設定）で押せないため
 
     // ボタン・タイル：うすいクリーム色にこげ茶のふち。選んでいる物は赤いふち
     void Card(Rect r, bool on, float radius = 16f, float drop = 4f)
@@ -368,6 +368,7 @@ public class CharacterMakeScreen : MonoBehaviour
         }
         GUI.SetNextControlName("name");
         userName = GUI.TextField(area, userName, 20, FieldStyle(style));
+        if (Hit(r)) GUI.FocusControl("name");   // シミュレーターでは、クリックが入力欄に届かないので、押したら入力できる状態にする
         if (userName == "" && GUI.GetNameOfFocusedControl() != "name") Text(area, "なまえ", style, Hint);
     }
 

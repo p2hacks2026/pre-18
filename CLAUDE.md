@@ -79,6 +79,8 @@
 | `GET /users/{user_id}` | けんじ | – | `name`, `avatar`, `color`（レベルは返さない） |
 | `POST /media/{user_id}` | らいと | `video`(mp4), `audio`(wav), `text`(叫んだ言葉) | `status`, `move_name`, `trait`（録画画面の技名表示用。レベルは返さない） |
 | `GET /media/{user_id}` | らいと | – | `video_url`, `audio_url`, `motion_url`, `duration` |
+| `POST /media/{user_id}/cheer` | らいと（イハが追加） | `audio`(wav, 応援の声。叫びとは別。判定しない) | `status` |
+| `GET /media/{user_id}/cheer` | らいと（イハが追加） | – | `audio_url`, `duration`。まだ録っていなければ 404 |
 | `POST /location` | けんじ | `user_id`, `lat`, `lng`, `timestamp`(Unix 秒) | `{user_ids: [...]}` 新しくすれちがった相手（無ければ `[]`） |
 | `GET /passings/{user_id}` | けんじ | – | `{passings: [{user_id, name, count, last_date}]}` |
 | `GET /battles/{user_id}/{other_id}` | けんじ | – | 最新の対戦（下の形式）。無ければ 404 |

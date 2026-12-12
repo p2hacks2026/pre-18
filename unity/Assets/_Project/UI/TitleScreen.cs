@@ -360,13 +360,13 @@ public class TitleScreen : MonoBehaviour
             // ロゴの下のまん中（後ろにわくは付けない。字の黒いふちだけで見せる）
             var r = new Rect(safe.x + safe.width * 0.2f, (sh - safe.yMax) + safe.height * 0.8f, safe.width * 0.6f, size * 1.6f);
             float o = Mathf.Max(2f, size * 0.07f);
-            style.normal.textColor = new Color(Ink.r, Ink.g, Ink.b, blink);
+            style.normal.textColor = style.hover.textColor = style.active.textColor = new Color(Ink.r, Ink.g, Ink.b, blink);
             for (int k = 0; k < 8; k++)
             {
                 float a = k * Mathf.PI / 4;
                 GUI.Label(new Rect(r.x + Mathf.Cos(a) * o, r.y + Mathf.Sin(a) * o, r.width, r.height), text, style);
             }
-            style.normal.textColor = new Color(0.91f, 0.85f, 0.24f, blink);   // ロゴと同じ、落ち着いた黄色
+            style.normal.textColor = style.hover.textColor = style.active.textColor = new Color(0.91f, 0.85f, 0.24f, blink);   // ロゴと同じ、落ち着いた黄色
             GUI.Label(r, text, style);
         }
 

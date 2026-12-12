@@ -60,9 +60,11 @@ public class ShoutCharacter : MonoBehaviour
         Stand();
     }
 
-    // 動きが無い時の立ち姿：Tポーズから腕を下ろす
-    void Stand()
+    // 動きが無い時の立ち姿：Tポーズから腕を下ろす（イハ：BattlePoser がポーズをやめる時にも呼ぶので public にした）
+    public void Stand()
     {
+        if (!ready) return;
+        LastPose = null;
         hips.t.localPosition = hipsPosition;
         hips.t.localRotation = hips.local;
         spine.t.localRotation = spine.local;
@@ -155,7 +157,13 @@ public class ShoutCharacter : MonoBehaviour
         }
     }
 
-    public void PlayMotion(MotionData data) { motion = data; startTime = Time.time; }
+    public void PlayMotion(MotionData data) { motion = data; startTime = Time.time; LastMotion = data; }
+
+    /// <summary>最後に叫んだ動き（イハ：BattlePoser が、叫び終わった後のポーズを作るのに使う）</summary>
+    public MotionData LastMotion { get; private set; }
+
+    /// <summary>最後に骨に当てた 33 点の形。立ち姿の時は null（イハ：BattlePoser が、ポーズへなめらかに移るのに使う）</summary>
+    public Vector3[] LastPose { get; private set; }
 
     /// <summary>叫びの動きをしている最中か（イハ：PlazaWalker が、その間は歩かせない）</summary>
     public bool Playing => motion != null;
@@ -176,6 +184,9 @@ public class ShoutCharacter : MonoBehaviour
     // p：33点（Unity の向きに直したもの）。骨の向きを合わせてから、低い方の足が地面に着くように腰を上下する
     public void Apply(Vector3[] p)
     {
+        if (!ready) return;
+        LastPose ??= new Vector3[33];
+        Array.Copy(p, LastPose, 33);
         hips.t.localPosition = hipsPosition;
         var up = (p[11] + p[12]) - (p[23] + p[24]);
         up.z *= 0.5f; // 姿勢推定は直立でも前かがみになりがちなので、前後の傾きだけ弱める

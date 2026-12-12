@@ -128,10 +128,10 @@ public class BattleNotice : MonoBehaviour
         if (time < TitleAtSec) return;
         float pop = Mathf.Lerp(1.6f, 1f, Mathf.Clamp01((time - TitleAtSec) / 0.15f));
         var title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(TitleSize * pop) };
-        title.normal.textColor = TitleColor;
+        title.normal.textColor = title.hover.textColor = title.active.textColor = TitleColor;
         GUI.Label(new Rect(0, 140, width, 90), Title, title);
         var sub = new GUIStyle(title) { fontSize = SubSize };
-        sub.normal.textColor = SubColor;
+        sub.normal.textColor = sub.hover.textColor = sub.active.textColor = SubColor;
         GUI.Label(new Rect(0, 225, width, 40), SubTitle.Replace("{name}", otherName != "" ? otherName : UnknownName), sub);
     }
 
