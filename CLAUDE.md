@@ -33,7 +33,7 @@
 
 | 人 | フロント（Unity / C#） | バック（Python） | 素材 |
 |---|---|---|---|
-| けんじ | すれちがい：位置取得と送信 `Passing/`<br>BGM（Suno で作成）・効果音（効果音ラボ）と再生 `Audio/`<br>Player Settings（アプリ名・アイコン・権限の説明文。イハから引き継ぎ） `AppIcon/`<br>iPhone 版のビルド（iOS 用の設定・Xcode での書き出しと署名・実機への導入）<br>すれちがいのログ（広場メニューの「ログ」：名前・回数・最後の日・合計。イハから引き継ぎ） `UI/BattleMenu.cs` の `DrawLog` | サーバー土台・DB・ファイル保存 `core/`<br>ユーザー登録API `routers/users.py`<br>すれちがい照合・1日1回の判定・デモ用デバッグAPI `routers/passing.py`<br>勝敗の計算と保存・対戦API `routers/battles.py`<br>発表当日のサーバー環境 | – |
+| けんじ | すれちがい：位置取得と送信 `Passing/`<br>BGM（Suno で作成）・効果音（効果音ラボ）と再生 `Audio/`<br>Player Settings（アプリ名・アイコン・権限の説明文。イハから引き継ぎ） `AppIcon/`<br>iPhone・iPad 版のビルド（iOS 用の設定・マイクの許可・Xcode での書き出しと署名・実機への導入） `iOS/`<br>すれちがいのログ（広場メニューの「ログ」：名前・回数・最後の日・合計。イハから引き継ぎ） `UI/BattleMenu.cs` の `DrawLog` | サーバー土台・DB・ファイル保存 `core/`<br>ユーザー登録API `routers/users.py`<br>すれちがい照合・1日1回の判定・デモ用デバッグAPI `routers/passing.py`<br>勝敗の計算と保存・対戦API `routers/battles.py`<br>発表当日のサーバー環境 | – |
 | イハ | Unity土台（バージョン、フォルダ、Git設定、シーン構成、画面遷移）・通信の共通部分 `Common/`<br>キャラメイク画面（名前・性別・色の選択を含む） `CharacterMake/`<br>全体UI・デモ用ボタン・対戦結果の表示部品（らいとが `Greeting` シーンに置く） `UI/` | – （通信の形はけんじと合わせる） | – |
 | らいと | 録画・アフレコ・叫んだ言葉のテキスト入力・プレビュー・撮り直し・アップロード `Recording/`<br>キャラにモーションを当てて声と再生する `ShoutPlayer` `Motion/`<br>顔のパーツ選択（形と位置） `Motion/Face.cs`（画面はキャラメイク内）<br>すれちがい時のバトル演出（進行・カメラ・タイミング） `Greeting/`<br>広場：すれちがった人の配置、画面内の人だけ叫ばせる制御 `Plaza/` | 動画・音声の受け取りAPI `routers/media.py`<br>姿勢推定→アニメ用データ `media/` | – |
 | まっちゃん | 録画画面の見た目・送信後の技名表示と「はい／いいえ」の確認・録画画面のアイコン `Recording/`（らいとの許可を得て `RecordingScreen.cs` を編集する） | 判定基準の作成・音声解析（音量・声の高さ・声質などの数値）・レベル・技名・気合度・エフェクトの種類・声の特徴（技名のフォント用）・戦いのキロク `judge/` | – |
