@@ -13,7 +13,7 @@ public class BattleExtrasSettings : ScriptableObject
         [Tooltip("1 回のバトルで出る確率（0〜1）")][Range(0f, 1f)] public float chance = 0.5f;
         [Tooltip("試す時用：オンにすると毎回出る")] public bool always;
 
-        // 今回のバトルで出すか。サイコロは、使わない設定でも必ず 1 回振る（端末ごとに設定が違っても、ほかの演出の結果がずれない）
+        /// <summary>今回のバトルで出すか。サイコロは、使わない設定でも必ず 1 回振る（端末ごとに設定が違っても、ほかの演出の結果がずれない）</summary>
         public bool Roll(System.Random dice)
         {
             float value = (float)dice.NextDouble();
@@ -21,9 +21,10 @@ public class BattleExtrasSettings : ScriptableObject
         }
     }
 
-    // この対戦だけのサイコロ。2 人の技名・点数などから決まるので、撮り直すまでは毎回同じ演出になる。
-
-    // 自分と相手を入れかえても同じ値になるので、相手のスマホでも同じ演出になる
+    /// <summary>
+    /// この対戦だけのサイコロ。2 人の技名・点数などから決まるので、撮り直すまでは毎回同じ演出になる。
+    /// 自分と相手を入れかえても同じ値になるので、相手のスマホでも同じ演出になる
+    /// </summary>
     public static System.Random DiceFor(BattleData battle)
     {
         string a = Sign(battle.me), b = Sign(battle.opponent);
@@ -132,7 +133,7 @@ public class BattleExtrasSettings : ScriptableObject
 
     static BattleExtrasSettings loaded;
 
-    // Resources の設定。無ければ、ここに書いた初めの値で動く
+    /// <summary>Resources の設定。無ければ、ここに書いた初めの値で動く</summary>
     public static BattleExtrasSettings Current
     {
         get

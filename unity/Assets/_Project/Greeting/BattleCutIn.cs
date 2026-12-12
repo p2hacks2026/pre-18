@@ -85,7 +85,7 @@ public class BattleCutIn : MonoBehaviour
         if (font != null) big.font = small.font = font;
         big.fontSize = Mathf.RoundToInt(bandH * 0.62f);
         small.fontSize = Mathf.RoundToInt(bandH * 0.17f);
-        big.wordWrap = small.wordWrap = false;   // 長い文字は 2 行にせず、入る大きさまで小さくする
+        big.wordWrap = small.wordWrap = false;   // 長い文字は 2 行にせず、入る大きさまで小さくする（イハ）
         Shrink(big, title, w * 0.9f);
         Shrink(small, sub, w * 0.9f);
         var textArea = new Rect(pivot.x - w / 2, band.y - bandH * 0.08f, w, bandH * 0.8f);

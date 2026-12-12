@@ -11,7 +11,7 @@ public class BattleAura : MonoBehaviour
     float size, start, flameStock, sparkStock;
     float target;   // 大きさをここへ近づける（点数が増えると大きくなる）
 
-    // 大きさを変える。大きくなる時は、ぶわっと炎を噴き出す
+    /// <summary>大きさを変える。大きくなる時は、ぶわっと炎を噴き出す</summary>
     public void Resize(float next)
     {
         if (next > target + 0.01f && flames != null)

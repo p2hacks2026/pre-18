@@ -4,9 +4,12 @@ using UnityEngine.InputSystem;
 using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
 
-// 担当：イハ。広場のネッシーをタップすると、しゃべって勝負をいどめる。
-// ネッシーは 120 点固定（運や演出の加点なし）。自分の点数は GET /media/{user_id}/judge。
-// 勝つと大きな木が桜になって、ずっとそのまま（端末に保存）。負けるとネッシーは海にもぐる。
+// 担当：イハ。広場のネッシーをタップ（クリック）すると、ネッシーがしゃべり、ネッシーと戦える。
+// ・ネッシーは 120 点（レベル 100 ＋ 気合 20）。運と演出の加点は、どちらにも無い。自分の点数が 120 以上なら勝ち
+// ・自分の点数はサーバーの GET /media/{user_id}/judge から取る（数字は対戦結果の画面まで出さない。CLAUDE.md の決まり）
+// ・勝って広場に戻ると、ネッシーがしゃべり、まん中の大きな木（BigTree）が桜になる（端末に保存して、ずっと桜のまま）
+// ・負けて広場に戻ると、ネッシーはそのまま海にもぐって消える
+// バトルの画面は BattleDirector.OpenLocal（サーバーを使わない対戦）を使う。
 public class NessieBattle : MonoBehaviour
 {
     // ===== 【変更ポイント】 =====================================================
@@ -23,7 +26,7 @@ public class NessieBattle : MonoBehaviour
     const string SakuraKey = "Plaza.Sakura";               // 桜になったか（端末に保存）
     // ===========================================================================
 
-    // ネッシーがしゃべっている間 true（広場のメニューを出さない）
+    /// <summary>ネッシーがしゃべっている間 true（広場のメニューを出さない）</summary>
     public static bool Talking => current != null && current.talk != null;
     static NessieBattle current;
 
@@ -241,10 +244,10 @@ public class NessieBattle : MonoBehaviour
 
     // ---- バトルの画面から呼ばれる ----
 
-    // この対戦がネッシー戦なら true（演出の加点を出さない）
+    /// <summary>この対戦がネッシー戦なら true（演出の加点を出さない）</summary>
     public static bool IsNessie(BattleData battle) => battle != null && battle.opponent != null && battle.opponent.name == "ネッシー" && string.IsNullOrEmpty(battle.opponent.user_id);
 
-    // 右のキャラを、ネッシーの見た目にする（人の体は見えなくする。動き・光の位置はそのまま使う）
+    /// <summary>右のキャラを、ネッシーの見た目にする（人の体は見えなくする。動き・光の位置はそのまま使う）</summary>
     public static void Dress(ShoutCharacter fighter)
     {
         if (fighter == null || template == null) return;
@@ -270,7 +273,7 @@ public class NessieBattle : MonoBehaviour
         body.AddComponent<Bob>();
     }
 
-    // ネッシーの見た目を外して、人の体を見せる（ふつうの対戦）
+    /// <summary>ネッシーの見た目を外して、人の体を見せる（ふつうの対戦）</summary>
     public static void Undress(ShoutCharacter fighter)
     {
         if (fighter == null) return;
@@ -281,7 +284,7 @@ public class NessieBattle : MonoBehaviour
         foreach (var r in fighter.GetComponentsInChildren<Renderer>()) r.enabled = true;
     }
 
-    // ネッシーの番の「ボォォォ」
+    /// <summary>ネッシーの番の「ボォォォ」</summary>
     public static void Roar(Transform at)
     {
         var go = new GameObject("NessieRoar");

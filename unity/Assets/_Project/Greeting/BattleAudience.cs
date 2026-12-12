@@ -22,7 +22,7 @@ public class BattleAudience
 
     readonly List<BattleFan> fans = new List<BattleFan>();
 
-    // 観客を並べる（ログとそれぞれの色・顔をサーバーから取る間、待つ）
+    /// <summary>観客を並べる（ログとそれぞれの色・顔をサーバーから取る間、待つ）</summary>
     public IEnumerator Spawn(MonoBehaviour runner, GameObject model, params string[] fighters)
     {
         Clear();
@@ -55,7 +55,7 @@ public class BattleAudience
         Arrange(runner, model, people, server);
     }
 
-    // bot（色ちがいのモブ）だけを、すぐに並べる（サーバーを待たない。現地からの中継で、観客がいない時の代わり）
+    /// <summary>bot（色ちがいのモブ）だけを、すぐに並べる（サーバーを待たない。現地からの中継で、観客がいない時の代わり）</summary>
     public void SpawnMobs(GameObject model)
     {
         Clear();
@@ -93,18 +93,19 @@ public class BattleAudience
         BuildRoofs();
     }
 
-    // ---- 島の観客：広場の島に置いた人が、置いた場所で応援する。誰も置いていなければ bot ----
+    // ---- 島の観客（イハ）：広場の島に置いた人が、置いた場所で応援する。誰も置いていなければ bot ----
     [Serializable] class Spot { public string id; public Vector3 position; }
     [Serializable] class Layout { public List<Spot> items = new List<Spot>(); }
 
     public bool Any => fans.Exists(f => f != null);
     public List<BattleFan> All => fans.FindAll(f => f != null && f.gameObject.activeSelf);
-    // いちばん人が集まっている所（中継のカメラが映す所）
+    /// <summary>いちばん人が集まっている所（中継のカメラが映す所）</summary>
     public Vector3 Focus { get; private set; }
 
-    // 広場で島に置いた人（PlazaCrowd が PlayerPrefs にしまった場所）を、バトルの島の同じ場所に立たせる。
-
-    // バトルの島は、広場の島を BattleStage でまとめて動かした物なので、広場の位置を BattleStage の中の位置として読めば同じ場所になる。
+    /// <summary>
+    /// 広場で島に置いた人（PlazaCrowd が PlayerPrefs にしまった場所）を、バトルの島の同じ場所に立たせる。
+    /// バトルの島は、広場の島を BattleStage でまとめて動かした物なので、広場の位置を BattleStage の中の位置として読めば同じ場所になる。
+    /// </summary>
     public IEnumerator SpawnIsland(MonoBehaviour runner, GameObject model, params string[] fighters)
     {
         Clear();
@@ -218,7 +219,7 @@ public class BattleAudience
         fan.voiceLength = cheer ? fan.voice.length : Mathf.Min(fan.voice.length, s.shoutCheerSec);
     }
 
-    // カットインに出す観客を選ぶ：声のある人を先に、count 人まで（吹き飛んだ人は除く）
+    /// <summary>カットインに出す観客を選ぶ：声のある人を先に、count 人まで（吹き飛んだ人は除く）</summary>
     public List<BattleFan> Pick(System.Random dice, int count)
     {
         var alive = fans.FindAll(f => f != null && f.gameObject.activeSelf && !f.Flying);
@@ -232,7 +233,7 @@ public class BattleAudience
         return picked.GetRange(0, Mathf.Min(count, picked.Count));
     }
 
-    // がんばれコール：観客が 1 人ずつ少しずれて、頭の上に声援のふきだしを出す
+    /// <summary>がんばれコール：観客が 1 人ずつ少しずれて、頭の上に声援のふきだしを出す</summary>
     public void Cheer(string[] words, float seconds)
     {
         for (int i = 0; i < fans.Count; i++)
@@ -240,7 +241,7 @@ public class BattleAudience
                 fans[i].Shout(words[(i * 3 + 1) % words.Length], i * 0.12f, seconds - i * 0.12f);
     }
 
-    // 元気を送る：観客が両手を上げる。光が出てくる場所（観客の足元）を返す
+    /// <summary>元気を送る：観客が両手を上げる。光が出てくる場所（観客の足元）を返す</summary>
     public List<Vector3> Give(float seconds)
     {
         var at = new List<Vector3>();
@@ -249,7 +250,7 @@ public class BattleAudience
         return at;
     }
 
-    // 衝撃を観客に伝える（BattleDirector.Impact から）
+    /// <summary>衝撃を観客に伝える（BattleDirector.Impact から）</summary>
     public void Hit(float power)
     {
         foreach (var fan in fans)

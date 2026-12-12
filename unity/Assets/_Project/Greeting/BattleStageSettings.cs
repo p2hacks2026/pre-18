@@ -1,8 +1,10 @@
 using System;
 using UnityEngine;
 
-// 担当：イハ。バトルの背景の島と会場の設定（Resources/BattleStageSettings を Inspector で編集）。
-// Weight が大きい会場ほど出やすい（0 なら出ない）。位置・向き・大きさは島の上での値。
+// 担当：イハ。バトルの背景にする「島」と「会場（野外ステージ・闘技場など）」と、その置き方。
+// Project の Assets/_Project/Greeting/Resources/BattleStageSettings をクリックすると、右の Inspector で変えられる。
+// バトルを開くたびに、Venues の中から 1 つをランダムでえらぶ（Weight が大きいほど出やすい。0 だと出ない）。
+// 位置・向き・大きさは島の上での値。会場の床のまん中が、バトルの立ち位置になる。
 [CreateAssetMenu(fileName = "BattleStageSettings", menuName = "Battle/Stage Settings")]
 public class BattleStageSettings : ScriptableObject
 {

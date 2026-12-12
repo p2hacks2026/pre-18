@@ -1,8 +1,10 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// 担当：イハ。バトルの背景に島と会場を出す。会場は開くたびに BattleStageSettings からランダム。
-// 会場の床のまん中がバトルの原点に来るように、島ごと動かして置く。
+// 担当：イハ。バトル（Greeting）の背景に、島と会場（野外ステージ・闘技場など）を出す。2 人は会場の床の上で戦う。
+// 開くたびに、BattleStageSettings の Venues からランダムで 1 つえらぶ。
+// バトルの立ち位置（BattleDirector の原点）が会場の床のまん中に来るように、島と会場をまとめて動かす。
+// 置き方は Assets/_Project/Greeting/Resources/BattleStageSettings で変える。シーンには置かない（開いた時に自分で作る）。
 public static class BattleStage
 {
     const string SceneName = "Greeting";
@@ -17,15 +19,15 @@ public static class BattleStage
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         if (scene.name != SceneName) return;
-        if (NextVenue != "") { var keyword = NextVenue; NextVenue = ""; Rebuild(keyword); return; }   // デモ用
+        if (NextVenue != "") { var keyword = NextVenue; NextVenue = ""; Rebuild(keyword); return; }   // デモ用（イハ）
         var settings = Resources.Load<BattleStageSettings>("BattleStageSettings");
         Build(scene, settings, settings != null ? settings.Pick() : null);
     }
 
-    // デバッグ（発表用のデモ）：次にバトルを開く時だけ、名前にこの文字が入っている会場にする。"" ならふだんどおりランダム
+    // デバッグ（イハ：発表用のデモ）：次にバトルを開く時だけ、名前にこの文字が入っている会場にする。"" ならふだんどおりランダム
     public static string NextVenue = "";
 
-    // デバッグ（発表用の試作）：名前に keyword が入っている会場で、今のバトルの背景を建て直す。
+    // デバッグ（イハ：発表用の試作）：名前に keyword が入っている会場で、今のバトルの背景を建て直す。
     // 3倍の演出を K キーで試す時に、必ず「鉄骨」のステージにするため
     public static void Rebuild(string keyword)
     {
