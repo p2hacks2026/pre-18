@@ -77,6 +77,27 @@ public class TitleScreen : MonoBehaviour
         launched = false;
     }
 
+    // 広場のメニューの「タイトルへ」：暗転して広場を読み直し、オープニングをもう一度出す（イハ）
+    static bool openOnLoad;
+
+    public static void Open()
+    {
+        if (Showing || SceneFade.Busy) return;
+        openOnLoad = true;
+        SceneManager.sceneLoaded -= OnLoaded;
+        SceneManager.sceneLoaded += OnLoaded;
+        SceneFade.Load(SceneName);
+    }
+
+    static void OnLoaded(Scene scene, LoadSceneMode mode)
+    {
+        SceneManager.sceneLoaded -= OnLoaded;
+        if (!openOnLoad || scene.name != SceneName) return;
+        openOnLoad = false;
+        Showing = true;
+        new GameObject(nameof(TitleScreen)).AddComponent<TitleScreen>();
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {

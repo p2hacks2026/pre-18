@@ -31,7 +31,7 @@ public class RecordingScreen : MonoBehaviour
 
     // 送った後：自分のキャラが動きと声を再現し、技名を出して「はい／いいえ」を聞く
     [Serializable] class UserInfo { public string color; public Face avatar; }
-    [Serializable] class SendResult { public string move_name, trait; }
+    [Serializable] class SendResult { public string move_name, trait; public int level, spirit; }   // level・spirit は分析の演出を変えるためだけ。数字は画面に出さない（イハ）
     ShoutCharacter character;
     SendResult result;       // null でない間は「はい／いいえ」を待っている
     bool playing, judging, helpOpen;
@@ -461,9 +461,9 @@ public class RecordingScreen : MonoBehaviour
         using var upload = UnityWebRequest.Post(url + "/media/" + userId, form);
         yield return Request(upload);
         judging = false;
-        CharacterScan.End(upload.result == UnityWebRequest.Result.Success);
         if (upload.result != UnityWebRequest.Result.Success)
         {
+            CharacterScan.End(false);
             Fail(upload);
             // サーバーの DB が作り直されていたら、キャラを作り直す
             // ngrok が止まっている時も 404 になるので、サーバーが「いない」と返した時だけ
@@ -474,10 +474,12 @@ public class RecordingScreen : MonoBehaviour
             }
             yield break;
         }
+        var parsed = ParseResult(upload.downloadHandler.text);
+        yield return CharacterScan.Finish(true, parsed.level);   // レベルで終わり方が変わる分析の演出が終わるまで待つ（イハ）
         message = "送信できました！";
         sent = true;
         busy = false;
-        result = ParseResult(upload.downloadHandler.text);
+        result = parsed;
         PlayCharacter();
     }
 
