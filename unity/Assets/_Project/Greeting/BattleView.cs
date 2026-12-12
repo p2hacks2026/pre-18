@@ -28,7 +28,8 @@ public class BattleView : MonoBehaviour
     static readonly Look Caption     = new Look(TextFont, 24,  Cream, Ink, 2.5f);   // 左上の文字（技を出している人の名前）
     static readonly Look ScoreName   = new Look(TextFont, 20,  Gold,  Ink, 2f);     // 左右の箱：いちばん上の名前
     static readonly Look Score       = new Look(TextFont, 17,  Cream, Ink, 0f);     // 左右の箱：レベル・気合・運
-    static readonly Look ScoreTotal  = new Look(TextFont, 40,  Gold,  Ink, 3f);     // 左右の箱：いちばん下の合計
+    static readonly Look ScoreTotal  = new Look(TextFont, 38,  Gold,  Ink, 3f);     // 左右の箱：いちばん下の合計
+    static readonly Look AwakenLine  = new Look(TextFont, 17,  Gold,  Ink, 2f);     // 左右の箱：「＋覚醒 5」（覚醒した時だけ）
     static readonly Look StoryTitle  = new Look(TextFont, 18,  Gold,  Ink, 2f);     // 下の箱：「戦いのキロク」
     static readonly Look Story       = new Look(TextFont, 15,  Cream, Ink, 0f);     // 下の箱：お話
     static readonly Look Button      = new Look(TextFont, 19,  Cream, Ink, 2f);     // 「もう一度」「次へ」「とじる」
@@ -154,16 +155,21 @@ public class BattleView : MonoBehaviour
         var body = Style(Score, TextAnchor.MiddleCenter);
         Line($"レベル {f.level}（{f.rank}）");
         if (step >= 2) Line($"＋気合 {f.spirit}");
+        // 演出で足した点数（イハ）：「＋覚醒 5」「＋応援 3」などを 1 行ずつ
+        bool isMe = f == director.Battle.me;
+        int bonus = isMe ? director.BonusMe : director.BonusOpponent;
+        foreach (var line in director.BonusLines(isMe)) Line($"＋{line.label} {line.points}", AwakenLine);
         if (step >= 3)
         {
             Line($"運 {f.luck:+0;-0;0}");
-            Text(new Rect(area.x, area.yMax - 56, area.width, 50), f.total.ToString(), Style(ScoreTotal, TextAnchor.MiddleCenter), ScoreTotal);
+            Text(new Rect(area.x, area.yMax - 50, area.width, 46), (f.total + bonus).ToString(), Style(ScoreTotal, TextAnchor.MiddleCenter), ScoreTotal);
         }
 
-        void Line(string text)
+        void Line(string text, Look? look = null)
         {
-            Text(new Rect(area.x + 6, y, area.width - 12, 24), text, body, Score);
-            y += 25;
+            var l = look ?? Score;
+            Text(new Rect(area.x + 6, y, area.width - 12, 24), text, look == null ? body : Style(l, TextAnchor.MiddleCenter), l);
+            y += 20;   // 覚醒・応援の行が増えても、合計の数字に重ならない間隔
         }
     }
 

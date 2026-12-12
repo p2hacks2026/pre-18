@@ -24,6 +24,7 @@ public class BattleMenu : MonoBehaviour
     {
         new Item("ログ",     new Color(0.20f, 0.55f, 1.00f), OpenLog, "log"),
         new Item("叫び直す", new Color(1.00f, 0.45f, 0.20f), () => { RecordingScreen.CanGoBack = true; Go("Recording"); }, "reshout"),   // 録画画面に「もどる」を出す
+        new Item("応援を録る", new Color(0.98f, 0.62f, 0.15f), CheerRecorder.Open),   // 応援の声（叫びとは別。バトルで観客になった時に流れる）
     };
 
     // 【変更ポイント】配置と大きさ
@@ -54,7 +55,7 @@ public class BattleMenu : MonoBehaviour
     static readonly Color LogPaper = new Color(1f, 0.97f, 0.9f);      // 枠の中
     static readonly Color LogHeader = new Color(1f, 0.47f, 0.2f);     // 見出しの帯
     static readonly Color LogRow = Color.white;                       // 行
-    static readonly Color LogRowHover = new Color(1f, 0.85f, 0.7f);   // 指を乗せた行
+    static readonly Color LogRowHover = new Color(0.93f, 0.9f, 0.86f); // 押している間の行（少し暗くして、沈んだように見せる）
     static readonly Color LogSub = new Color(0.45f, 0.45f, 0.45f);    // 回数と日付
     const float LogRadius = 12f;   // 角の丸さ
     const float LogBorder = 3f;    // 縁取りの太さ
@@ -111,7 +112,7 @@ public class BattleMenu : MonoBehaviour
         bool onMain = pointer != null && pointer.press.isPressed
             && Vector2.Distance(Local(pointer.position.ReadValue()), Center) <= MainSize / 2
             && (player == null || !player.StickActive);
-        bool block = menuOpen || list != null || onMain;
+        bool block = menuOpen || list != null || onMain || CheerRecorder.Showing;
         if (block != blocking && player != null) player.enabled = !block;
         blocking = block;
     }
@@ -130,7 +131,7 @@ public class BattleMenu : MonoBehaviour
 
     void OnGUI()
     {
-        if (TitleScreen.Showing) return;
+        if (TitleScreen.Showing || CheerRecorder.Showing) return;   // 応援を録っている間は、メニューを出さない
         var safe = Screen.safeArea;
         GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, Screen.height - safe.yMax, 0), Quaternion.identity, new Vector3(Scale, Scale, 1));
         var label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = FontSize, fontStyle = FontStyle.Bold };
@@ -248,15 +249,14 @@ public class BattleMenu : MonoBehaviour
         var name = Style(LogFontSize, LogInk, TextAnchor.MiddleLeft, FontStyle.Bold);
         name.clipping = TextClipping.Clip;
         var sub = Style(LogFontSize - 2, LogSub, TextAnchor.MiddleRight, FontStyle.Normal);
-        var mouse = Event.current.mousePosition;
         int pages = (list.Length + PerPage - 1) / PerPage;
         for (int i = 0; i < PerPage && page * PerPage + i < list.Length; i++)
         {
             int index = page * PerPage + i;
             var row = new Rect(Panel.x + 10, Panel.y + 40 + i * 40, Panel.width - 20, 36);
-            Framed(row, row.Contains(mouse) ? LogRowHover : LogRow, 8);
-            GUI.Label(new Rect(row.x + 10, row.y, row.width - 110, row.height), list[index].name, name);
-            GUI.Label(new Rect(row.xMax - 100, row.y, 90, row.height), $"{list[index].count}回  {MonthDay(list[index].last_date)}", sub);
+            var shown = Pressed(row);   // 押している間は沈む（イハ：前は指を乗せた行が光っていた。スマホでは離した後も光ったままになるため）
+            GUI.Label(new Rect(shown.x + 10, shown.y, shown.width - 110, shown.height), list[index].name, name);
+            GUI.Label(new Rect(shown.xMax - 100, shown.y, 90, shown.height), $"{list[index].count}回  {MonthDay(list[index].last_date)}", sub);
             if (GUI.Button(row, GUIContent.none, GUIStyle.none) && !busy)
                 StartCoroutine(Fight(index));
         }
@@ -271,9 +271,20 @@ public class BattleMenu : MonoBehaviour
 
     bool PageButton(Rect rect, string text)
     {
-        Framed(rect, rect.Contains(Event.current.mousePosition) ? LogRowHover : LogRow, 8);
-        GUI.Label(rect, text, Style(LogFontSize, LogInk, TextAnchor.MiddleCenter, FontStyle.Bold));
+        var shown = Pressed(rect);
+        GUI.Label(shown, text, Style(LogFontSize, LogInk, TextAnchor.MiddleCenter, FontStyle.Bold));
         return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+    }
+
+    // 押しこむ型の行・ボタン：下に影の台を置き、押している間だけ台の上に沈む（イハ）。描いた場所を返す
+    static Rect Pressed(Rect rect)
+    {
+        const float Depth = 3f;
+        bool held = PressButton.Held(rect);
+        GUI.DrawTexture(new Rect(rect.x, rect.y + Depth, rect.width, rect.height), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(0f, 0f, 0f, 0.3f), 0, 8);
+        var shown = held ? new Rect(rect.x, rect.y + Depth, rect.width, rect.height) : rect;
+        Framed(shown, held ? LogRowHover : LogRow, 8);
+        return shown;
     }
 
     // 縁取り付きの角丸の四角

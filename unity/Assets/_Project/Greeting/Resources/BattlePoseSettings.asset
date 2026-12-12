@@ -69,6 +69,11 @@ MonoBehaviour:
   breathe: 0.02
   breatheSpeed: 1.5
   tremble: 0.012
+  pushLean: 0.25
+  pushedLean: 0.3
+  pushedCrouch: 0.08
+  pushedTremble: 2.5
+  pushFollow: 6
   keepCharge: 1
   idleCharge: 0.12
   pulse: 0.12

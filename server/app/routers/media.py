@@ -45,6 +45,36 @@ async def upload(user_id: str, video: UploadFile = File(...), audio: UploadFile 
     return {"status": "ok", "move_name": r["move_name"], "trait": r.get("trait", "normal")}  # 録画画面の技名表示用。レベルは返さない
 
 
+@router.post("/{user_id}/cheer")
+async def upload_cheer(user_id: str, audio: UploadFile = File(...)):
+    """応援の声（叫びとは別。判定はしない）。バトルで観客になった時に流れる。（イハが追加）"""
+    if db.get_user(user_id) is None:
+        raise HTTPException(404, "user not found")
+    if audio.size is not None and audio.size > MAX_BYTES:
+        raise HTTPException(413, "file too large")
+    try:
+        await storage.save_upload(user_id, "cheer.wav", audio)
+    except ValueError:
+        raise HTTPException(400, "bad user_id")
+    return {"status": "ok"}
+
+
+@router.get("/{user_id}/cheer")
+def cheer_info(user_id: str):
+    try:
+        audio = storage.file_path(user_id, "cheer.wav")
+    except ValueError:
+        raise HTTPException(400, "bad user_id")
+    if not audio.exists():
+        raise HTTPException(404, "not found")
+    try:
+        with wave.open(str(audio)) as w:
+            duration = w.getnframes() / w.getframerate()
+    except (wave.Error, EOFError):
+        raise HTTPException(422, "audio is not wav")
+    return {"audio_url": f"{storage.file_url(user_id, audio.name)}?v={audio.stat().st_mtime_ns}", "duration": duration}
+
+
 @router.get("/{user_id}")
 def info(user_id: str):
     try:

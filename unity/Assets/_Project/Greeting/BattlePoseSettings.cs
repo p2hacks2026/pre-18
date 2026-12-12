@@ -89,6 +89,13 @@ public class BattlePoseSettings : ScriptableObject
     [Tooltip("ため：揺れの速さ（1 秒あたりの回数）")][Min(0f)] public float breatheSpeed = 1.5f;
     [Tooltip("発射：腕の震えの大きさ（0 で震えない）")][Min(0f)] public float tremble = 0.012f;
 
+    [Header("押し合い（激突の間。どの作り方でも効く）")]
+    [Tooltip("押している方が、前のめりになる量（0 で傾かない）")][Range(0f, 0.6f)] public float pushLean = 0.25f;
+    [Tooltip("押されている方が、のけぞる量（0 で傾かない）")][Range(0f, 0.6f)] public float pushedLean = 0.3f;
+    [Tooltip("押されている方が、腰を落としてふんばる量")][Range(0f, 0.3f)] public float pushedCrouch = 0.08f;
+    [Tooltip("押されるほど、腕の震えを何倍まで強くするか")][Min(1f)] public float pushedTremble = 2.5f;
+    [Tooltip("傾きが変わる速さ（大きいほどすぐ傾く）")][Min(0.1f)] public float pushFollow = 6f;
+
     [Header("手元の光（チャージ）")]
     [Tooltip("オン：番が終わっても光を手元に残し、激突まで持ち続ける。オフ：今までどおり、自分の番の間だけ")] public bool keepCharge = true;
     [Tooltip("自分の番の前から手元に出しておく光の大きさ（0 で出さない）")][Min(0f)] public float idleCharge = 0.12f;

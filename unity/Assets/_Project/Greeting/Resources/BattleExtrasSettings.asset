@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 12be8e3044cb4544b0718cedcc614255, type: 3}
+  m_Name: BattleExtrasSettings
+  m_EditorClassIdentifier:
+  audience:
+    enabled: 1
+    chance: 0.8
+    always: 0
+  audienceMax: 8
+  audienceMob: 6
+  audienceSide: {x: 4.2, y: 5.8}
+  audienceDepth: {x: 0, y: 3}
+  audienceHop: 0.12
+  audienceFlyAt: 0.33
+  audienceFlyPower: 6
+  liveTag: 0
+  relayIsland: 0
+  islandShot: 1
+  islandSec: 1.8
+  islandMax: 10
+  islandBots: 6
+  islandBotDistance: {x: 10, y: 18}
+  islandCameraDistance: 5
+  islandCameraNear: 2.2
+  relay:
+    enabled: 1
+    chance: 0.5
+    always: 0
+  relaySwitchSec: 1.6
+  relayWidth: 190
+  relayTop: 12
+  fanCutIn: 1
+  fanCount: {x: 2, y: 4}
+  cheerBubbles: 0
+  fanVoiceVolume: 0.7
+  shoutAsCheer: 1
+  shoutCheerSec: 1.5
+  genkiFanSec: 1.8
+  cheer:
+    enabled: 1
+    chance: 0.5
+    always: 0
+  cheerSec: 2.6
+  cheerBonus: 3
+  genki:
+    enabled: 1
+    chance: 0.4
+    always: 0
+  genkiSec: 3.5
+  genkiBonus: 7
+  genkiSize: 1.4
+  genkiHeight: 1.1
+  genkiLights: 60
+  awaken:
+    enabled: 1
+    chance: 0.5
+    always: 0
+  awakenSec: 1.8
+  awakenReplay: 1
+  awakenText: "覚醒！！"
+  awakenSub: "{0} の叫びが限界を超えた！"
+  awakenGlow: 1.6
+  awakenBonus: 5
