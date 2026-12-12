@@ -146,12 +146,6 @@ public class TitleScreen : MonoBehaviour
 
     IEnumerator Check()
     {
-#if UNITY_EDITOR
-        // エディタでは、登録や録画の画面へは飛ばさず、そのまま島に入る（デバッグ用。登録は CharacterMake のシーンを直接開く）
-        checkDone = true;
-        yield break;
-#endif
-#pragma warning disable CS0162 // エディタでは上で抜けるので、ここから下は届かない
         var id = UserSession.UserId;
         if (id == "") { next = "CharacterMake"; checkDone = true; yield break; }   // 初回：登録へ
         if (UserSession.ServerUrl == "") { checkDone = true; yield break; }
