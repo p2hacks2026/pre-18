@@ -130,6 +130,7 @@ public class ShoutCharacter : MonoBehaviour
                 + part.right * (Mathf.Clamp(x, -Face.MaxStep, Face.MaxStep) * Face.Step)
                 + part.up * (Mathf.Clamp(y, -Face.MaxStep, Face.MaxStep) * Face.Step);
         }
+        Hair.Apply(this, face.hair); // 髪型（まっちゃん：Hair.cs）
     }
 
     void FindFaceParts()
