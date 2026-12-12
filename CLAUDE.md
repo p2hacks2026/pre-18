@@ -33,7 +33,7 @@
 
 | 人 | フロント（Unity / C#） | バック（Python） | 素材 |
 |---|---|---|---|
-| けんじ | すれちがい：位置取得と送信 `Passing/`<br>BGM（Suno で作成）・効果音（効果音ラボ）と再生 `Audio/`<br>Player Settings（アプリ名・アイコン・権限の説明文。イハから引き継ぎ） `AppIcon/`<br>すれちがいのログ（広場メニューの「ログ」：名前・回数・最後の日・合計。イハから引き継ぎ） `UI/BattleMenu.cs` の `DrawLog` | サーバー土台・DB・ファイル保存 `core/`<br>ユーザー登録API `routers/users.py`<br>すれちがい照合・1日1回の判定・デモ用デバッグAPI `routers/passing.py`<br>勝敗の計算と保存・対戦API `routers/battles.py`<br>発表当日のサーバー環境 | – |
+| けんじ | すれちがい：位置取得と送信 `Passing/`<br>BGM（Suno で作成）・効果音（効果音ラボ）と再生 `Audio/`<br>Player Settings（アプリ名・アイコン・権限の説明文。イハから引き継ぎ） `AppIcon/`<br>iPhone・iPad 版のビルド（iOS 用の設定・マイクの許可・Xcode での書き出しと署名・実機への導入） `iOS/`<br>すれちがいのログ（広場メニューの「ログ」：名前・回数・最後の日・合計。イハから引き継ぎ） `UI/BattleMenu.cs` の `DrawLog` | サーバー土台・DB・ファイル保存 `core/`<br>ユーザー登録API `routers/users.py`<br>すれちがい照合・1日1回の判定・デモ用デバッグAPI `routers/passing.py`<br>勝敗の計算と保存・対戦API `routers/battles.py`<br>発表当日のサーバー環境 | – |
 | イハ | Unity土台（バージョン、フォルダ、Git設定、シーン構成、画面遷移）・通信の共通部分 `Common/`<br>キャラメイク画面（名前・性別・色の選択を含む） `CharacterMake/`<br>全体UI・デモ用ボタン・対戦結果の表示部品（らいとが `Greeting` シーンに置く） `UI/` | – （通信の形はけんじと合わせる） | – |
 | らいと | 録画・アフレコ・叫んだ言葉のテキスト入力・プレビュー・撮り直し・アップロード `Recording/`<br>キャラにモーションを当てて声と再生する `ShoutPlayer` `Motion/`<br>顔のパーツ選択（形と位置） `Motion/Face.cs`（画面はキャラメイク内）<br>すれちがい時のバトル演出（進行・カメラ・タイミング） `Greeting/`<br>広場：すれちがった人の配置、画面内の人だけ叫ばせる制御 `Plaza/` | 動画・音声の受け取りAPI `routers/media.py`<br>姿勢推定→アニメ用データ `media/` | – |
 | まっちゃん | 録画画面の見た目・送信後の技名表示と「はい／いいえ」の確認・録画画面のアイコン `Recording/`（らいとの許可を得て `RecordingScreen.cs` を編集する） | 判定基準の作成・音声解析（音量・声の高さ・声質などの数値）・レベル・技名・気合度・エフェクトの種類・声の特徴（技名のフォント用）・戦いのキロク `judge/` | – |
@@ -212,7 +212,7 @@ ngrok http --url=<固定ドメイン> 8000
 - DB の列を変えた時（バトル追加など）は `app.db` を作り直す（登録は消える）。
 
 ## Unity 環境（イハ。Player Settings はけんじ）
-- Unity **6000.6.12f1**、テンプレート Universal 3D（URP）。全員このバージョンを Unity Hub で入れる（モジュール：Android Build Support。iPhone 用ビルドをする人は iOS Build Support も）。
+- Unity **6000.6.12f1**、テンプレート Universal 3D（URP）。全員このバージョンを Unity Hub で入れる（モジュール：Android Build Support。iPhone 用ビルドをするけんじは iOS Build Support も）。
 - 画面は**横固定**。アプリ名 `XCLA!M`、パッケージ名 `com.p2hacks2026.pre18`（パッケージ名は変えない）。
 - アプリ名・アイコン・iPhone 用の位置情報／カメラ／マイクの説明文は Player Settings で設定する（けんじ）。
 - 初期設定は Unity メニュー **Tools → Project Setup** で入る（何度実行しても同じ結果）。
@@ -224,3 +224,4 @@ ngrok http --url=<固定ドメイン> 8000
 
 ## 未決事項（決まったら担当表へ移す）
 - 叫びの判定基準の中身 — まっちゃん
+- 髪型の選択 — るかの髪型8種類（`Art/Resources/Hair/hair_1.fbx`〜`hair_8.fbx`）はあるが、まだゲームで使われていない。案：`avatar` に `"hair": 番号` を足す（サーバーの変更は不要）。頭に付け替える表示は らいと（`Face.cs`・`ShoutCharacter.SetFace`）、選ぶ画面は イハ（`CharacterMake/`）、付き方（頭の骨・大きさ・初期の髪の番号）の確認は るか。担当と番号の決め方をチームで確認する
