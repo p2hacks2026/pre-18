@@ -34,6 +34,7 @@ public class PlazaCrowd : MonoBehaviour
         public ShoutCharacter body; // 広場に置いていなければ null
         public PlazaWalker walker;  // 歩き回る・会話する・固定（イハ）
         public bool looping;        // 叫びを繰り返している最中（人ごとに独立）
+        public Texture2D portrait;  // 一覧に出す顔の絵（まっちゃん：Portrait）。撮れなければ null で、色の丸を出す
     }
 
     // 画面の下の一覧（高さを 400 とした座標）
@@ -107,6 +108,7 @@ public class PlazaCrowd : MonoBehaviour
                 person.face = info.avatar;
                 if (ColorUtility.TryParseHtmlString(info.color, out var c)) person.color = c;
             });
+            person.portrait = Portrait.Take(person.color, person.face, Color.Lerp(person.color, Color.white, 0.55f));
             people.Add(person);
             // 前に置いた場所があれば、そこに立たせる（地図が変わって置けなくなっていたら一覧のまま）
             var saved = layout.items.Find(x => x.id == person.id);
@@ -415,7 +417,8 @@ public class PlazaCrowd : MonoBehaviour
             var person = waiting[page * PerPage + i];
             var area = Item(i);
             GUI.Box(area, GUIContent.none);
-            GUI.DrawTexture(new Rect(area.center.x - 13, area.y + 4, 26, 26), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, person.color, 0, 13);
+            if (person.portrait != null) GUI.DrawTexture(new Rect(area.center.x - 14, area.y + 3, 28, 28), person.portrait, ScaleMode.ScaleAndCrop, true, 0, Color.white, 0, 14); // 顔（まっちゃん）
+            else GUI.DrawTexture(new Rect(area.center.x - 13, area.y + 4, 26, 26), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, person.color, 0, 13);
             var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, wordWrap = false, clipping = TextClipping.Clip };
             GUI.Label(new Rect(area.x, area.y + 32, area.width, 24), person.name, style);
         }
