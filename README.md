@@ -5,6 +5,8 @@
 <img width="702" height="393" alt="image" src="https://github.com/user-attachments/assets/bb0b1a9d-7314-4195-a41b-04481360c516" />
 
 
+
+
 ## コンセプト
 叫びでぶつかる、すれちがい通信。自分の叫び声と動きを持ったキャラが、すれちがった相手と戦います。
 
@@ -54,9 +56,16 @@
 - **AI が止まっても遊べる**：失敗や回数の上限の時は、定型文に切り替わります。これで、AIが不具合を起こしても場が冷めることを防ぎます。
 
 ## スクリーンショット
-（キャラメイク、録画、技を叫ぶ所、撃ち合い、戦いのキロク、広場の画面を貼る）
-<img width="698" height="395" alt="image" src="https://github.com/user-attachments/assets/ef57cfd0-a174-43c8-8216-2c9624478dd9" />
 
+<img width="420" height="236" alt="image" src="https://github.com/user-attachments/assets/eedb015d-ee77-4fb7-8bad-4da62646468f" />
+
+<img width="419" height="235" alt="image" src="https://github.com/user-attachments/assets/b26f26c2-19a0-4cbf-aad8-9727895bc3ec" />
+
+<img width="419" height="238" alt="image" src="https://github.com/user-attachments/assets/375bb350-f614-4a3a-87b3-b050299a20f3" />
+
+<img width="640" height="362" alt="スクリーンショット 2026-12-12 164636" src="https://github.com/user-attachments/assets/d1648f84-3606-4ad2-8e11-e6506e42e988" />
+
+<img width="641" height="364" alt="スクリーンショット 2026-12-12 164617" src="https://github.com/user-attachments/assets/7488161f-5736-4f35-8d74-c8911712ef7e" />
 
 
 ## 開発体制
