@@ -55,6 +55,10 @@
 
 ## スクリーンショット
 （キャラメイク、録画、技を叫ぶ所、撃ち合い、戦いのキロク、広場の画面を貼る）
+<img width="702" height="393" alt="image" src="https://github.com/user-attachments/assets/bb0b1a9d-7314-4195-a41b-04481360c516" />
+<img width="698" height="395" alt="image" src="https://github.com/user-attachments/assets/ef57cfd0-a174-43c8-8216-2c9624478dd9" />
+
+
 
 ## 開発体制
 
