@@ -27,7 +27,7 @@ public static class PhoneTextField
             editing = name;
         }
 
-        if (GUI.Button(new Rect(area.xMax - ClearWidth, area.y, ClearWidth, area.height), "消す"))
+        if (PressButton.Text(new Rect(area.xMax - ClearWidth, area.y, ClearWidth, area.height), "消す")) // 押すと沈む（イハ）
         {
             if (editing == name && keyboard != null) { keyboard.active = false; keyboard = null; }
             GUIUtility.keyboardControl = 0;

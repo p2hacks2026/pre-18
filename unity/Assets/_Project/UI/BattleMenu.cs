@@ -15,14 +15,15 @@ public class BattleMenu : MonoBehaviour
 {
     // ===================================================================
     // 【変更ポイント】メニューの中身。上から順に、扇の1つ目・2つ目…になる。
-    //   1行が1項目：new Item("表示する文字", 丸の色, 押した時にすること)
+    //   1行が1項目：new Item("表示する文字", 丸の色, 押した時にすること, "絵の名前")
+    //   絵の名前は UI/Resources/BattleMenuIcons の画像（省くと、色の丸に文字）。絵がある時は文字を絵の下に小さく出す
     //   押した時にすること：OpenLog（ログを開く） / () => Go("シーン名")（その画面へ移る）
     //   行を消せば項目が消え、行を足せば項目が増える（扇も自動で広がる）。
     // ===================================================================
     Item[] Items() => new[]
     {
-        new Item("ログ",     new Color(0.20f, 0.55f, 1.00f), OpenLog),
-        new Item("叫び直す", new Color(1.00f, 0.45f, 0.20f), () => Go("Recording")),
+        new Item("ログ",     new Color(0.20f, 0.55f, 1.00f), OpenLog, "log"),
+        new Item("叫び直す", new Color(1.00f, 0.45f, 0.20f), () => { RecordingScreen.CanGoBack = true; Go("Recording"); }, "reshout"),   // 録画画面に「もどる」を出す
     };
 
     // 【変更ポイント】配置と大きさ
@@ -65,7 +66,8 @@ public class BattleMenu : MonoBehaviour
         public readonly string label;
         public readonly Color color;
         public readonly Action run;
-        public Item(string label, Color color, Action run) { this.label = label; this.color = color; this.run = run; }
+        public readonly string icon;
+        public Item(string label, Color color, Action run, string icon = null) { this.label = label; this.color = color; this.run = run; this.icon = icon; }
     }
 
     [Serializable] class Passing_ { public string user_id, name, last_date; public int count; }
@@ -143,8 +145,19 @@ public class BattleMenu : MonoBehaviour
             for (int i = 0; i < items.Length; i++)
             {
                 var rect = Circle(ItemCenter(i), ItemSize * openness);
-                DrawCircle(rect, items[i].color);
-                GUI.Label(rect, items[i].label, label);
+                var picture = Icon(items[i].icon);
+                if (picture != null)
+                {
+                    // 押している間は沈む（PressButton と同じ動き）
+                    var shown = PressButton.Held(rect) ? Circle(ItemCenter(i) + new Vector2(0, 2), ItemSize * openness * 0.92f) : rect;
+                    GUI.DrawTexture(shown, picture, ScaleMode.ScaleToFit);
+                    if (openness >= 1f) Outlined(new Rect(rect.x - 20, rect.yMax - 4, rect.width + 40, 22), items[i].label);
+                }
+                else
+                {
+                    DrawCircle(rect, items[i].color);
+                    GUI.Label(rect, items[i].label, label);
+                }
                 if (menuOpen && !busy && GUI.Button(rect, GUIContent.none, GUIStyle.none))
                 {
                     menuOpen = false;
@@ -183,6 +196,27 @@ public class BattleMenu : MonoBehaviour
             menuOpen = false;
             list = null;
         }
+    }
+
+    // 項目の絵（一度読んだら覚えておく。無ければ null）
+    static readonly System.Collections.Generic.Dictionary<string, Texture2D> icons = new System.Collections.Generic.Dictionary<string, Texture2D>();
+    static Texture2D Icon(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return null;
+        if (!icons.TryGetValue(name, out var texture)) icons[name] = texture = Resources.Load<Texture2D>("BattleMenuIcons/" + name);
+        return texture;
+    }
+
+    // 黒いふち付きの白い文字（明るい地面の上でも読める）
+    static void Outlined(Rect rect, string text)
+    {
+        var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 14, fontStyle = FontStyle.Bold };
+        style.normal.textColor = new Color(0.15f, 0.1f, 0.05f);
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+                if (dx != 0 || dy != 0) GUI.Label(new Rect(rect.x + dx * 1.5f, rect.y + dy * 1.5f, rect.width, rect.height), text, style);
+        style.normal.textColor = Color.white;
+        GUI.Label(rect, text, style);
     }
 
     static void DrawCircle(Rect rect, Color color) =>
