@@ -22,7 +22,7 @@ public class CharacterMakeScreen : MonoBehaviour
         "#FF8C1F", "#2ED3DC", "#3A3A3A",
         "#E5CB98", "#E6A6E0", "#FFAE94",
     };
-    static readonly string[] TabLabels = { "色", "目", "眉", "口" };
+    static readonly string[] TabLabels = { "色", "目", "眉", "口", "髪" };
 
     // 見本の絵（1920×1080）の 0.7 倍＝高さ 756 の大きさで並べて、画面の高さに合わせてのばす
     const float BaseHeight = 756f;
@@ -32,7 +32,7 @@ public class CharacterMakeScreen : MonoBehaviour
     [Serializable] class Created { public string user_id; }
 
     string userName = "", serverUrl = "", message = "";
-    int gender = -1, color, tab;  // gender: -1 = まだ選んでいない。tab: 0=色 1=目 2=眉 3=口
+    int gender = -1, color, tab;  // gender: -1 = まだ選んでいない。tab: 0=色 1=目 2=眉 3=口 4=髪（まっちゃん）
     bool busy = true, naming, editUrl;
     bool askUrl;                 // 接続先が決まっていない時だけ、名前の板の下に入力欄を出す（ふだんは出さない）
 
@@ -44,6 +44,7 @@ public class CharacterMakeScreen : MonoBehaviour
     Font font;
     Texture2D background, iconPencil, iconClose, iconChevron;
     Texture2D[] tabIcons, genderIcons;
+    Texture2D[] hairPictures; // 髪のタイルの絵（まっちゃん：Hair.Pictures）
     float s;                     // 見本の 1px が、画面で何 px か
     Rect safe;
     readonly Dictionary<string, GUIStyle> styles = new Dictionary<string, GUIStyle>();
@@ -58,6 +59,7 @@ public class CharacterMakeScreen : MonoBehaviour
         LoadArt();
         ShowBackground();
         ShowCharacter();
+        hairPictures = Hair.Pictures();
         OpenNaming(true);                                  // はじめに名前の板を出す
         var id = UserSession.UserId;
         if (id != "" && serverUrl != "")
@@ -133,7 +135,7 @@ public class CharacterMakeScreen : MonoBehaviour
         iconPencil = Art("icon_pencil");
         iconClose = Art("icon_close");
         iconChevron = Art("icon_chevron");
-        tabIcons = new[] { Art("icon_drop"), Art("icon_eye"), Art("icon_brow"), Art("icon_lips") };
+        tabIcons = new[] { Art("icon_drop"), Art("icon_eye"), Art("icon_brow"), Art("icon_lips"), Art("icon_hair") };
         genderIcons = new[] { Art("icon_male"), Art("icon_female"), null };
     }
 
@@ -281,7 +283,7 @@ public class CharacterMakeScreen : MonoBehaviour
 
         for (int i = 0; i < TabLabels.Length; i++)
         {
-            var r = R(22, 162 + i * 109, 248, 78);
+            var r = R(22, 162 + i * 96, 248, 74); // 髪の分、少しつめた（元は 109 ずつ・高さ 78）
             Card(r, i == tab, 16f, 4f);
             Icon(new Rect(r.x + 30 * s, r.y + 24 * s, 30 * s, 30 * s), tabIcons[i], Ink);
             Text(new Rect(r.x + 74 * s, r.y, 150 * s, r.height), TabLabels[i], Style(24, TextAnchor.MiddleLeft), Ink);
@@ -392,6 +394,7 @@ public class CharacterMakeScreen : MonoBehaviour
         var panel = new Rect(x, 28, PanelWidth, 711);
         Board(R(panel.x, panel.y, panel.width, panel.height), 28f);
         if (tab == 0) ColorGrid(panel);
+        else if (tab == 4) HairGrid(panel);
         else PartGrid(panel);
     }
 
@@ -409,6 +412,21 @@ public class CharacterMakeScreen : MonoBehaviour
             if (Event.current.type == EventType.Repaint)
                 GUI.DrawTexture(r, Swatch(Hex(Colors[i]), Mathf.RoundToInt(r.width)));
             if (Hit(r)) { color = i; Paint(); }
+        }
+    }
+
+    // 髪：形を選ぶタイル（まっちゃん。名前は Hair.Names。位置は動かさない）
+    void HairGrid(Rect panel)
+    {
+        for (int i = 0; i <= Face.Hairs; i++)
+        {
+            var cell = Tile(panel, i, 125, 18);
+            var r = R(cell.x, cell.y, cell.width, cell.height);
+            Card(r, i == face.hair, 16f, 4f);
+            var picture = hairPictures != null ? hairPictures[i] : null;
+            if (picture != null) Icon(R(cell.x + 6, cell.y + 6, cell.width - 12, cell.height - 12), picture, Color.white);
+            else Text(r, Hair.Names[i], Style(17, TextAnchor.MiddleCenter), Ink); // 絵が撮れなかった時だけ名前
+            if (Hit(r) && face.hair != i) { face.hair = i; if (preview != null) preview.SetFace(face); }
         }
     }
 
@@ -495,7 +513,7 @@ public class CharacterMakeScreen : MonoBehaviour
             Text(new Rect(left.x - 10 * s, left.yMax + 8 * s, left.width + 20 * s, 20 * s), "せまく", caption, Sub);
             Text(new Rect(right.x - 10 * s, right.yMax + 8 * s, right.width + 20 * s, 20 * s), "ひろく", caption, Sub);
         }
-        Text(middle, "もどす", Style(13, TextAnchor.MiddleCenter), Ink);
+        Text(middle, "もどす", Style(12, TextAnchor.MiddleCenter), Ink);
 
         if (Hit(up)) return 1;
         if (Hit(down)) return 2;
