@@ -1,9 +1,9 @@
 # P2HACKS2026 アピールシート
 
 ## プロダクト名
-**XCLA！M**
+**XCLA！M**（クロスクレイム）
+<img width="702" height="393" alt="image" src="https://github.com/user-attachments/assets/bb0b1a9d-7314-4195-a41b-04481360c516" />
 
-（クロスクレイム）
 
 ## コンセプト
 叫びでぶつかる、すれちがい通信。自分の叫び声と動きを持ったキャラが、すれちがった相手と戦います。
@@ -55,7 +55,6 @@
 
 ## スクリーンショット
 （キャラメイク、録画、技を叫ぶ所、撃ち合い、戦いのキロク、広場の画面を貼る）
-<img width="702" height="393" alt="image" src="https://github.com/user-attachments/assets/bb0b1a9d-7314-4195-a41b-04481360c516" />
 <img width="698" height="395" alt="image" src="https://github.com/user-attachments/assets/ef57cfd0-a174-43c8-8216-2c9624478dd9" />
 
 
