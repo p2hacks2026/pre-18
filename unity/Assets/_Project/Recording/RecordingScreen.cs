@@ -270,7 +270,9 @@ public class RecordingScreen : MonoBehaviour
         static void Set(GUIStyleState state, Color color)
         {
             state.background = Rounded(color);
+#if UNITY_EDITOR // エディタ専用の命令。スマホ用のビルドではエラーになる
             state.scaledBackgrounds = new Texture2D[0];
+#endif
             state.textColor = ButtonText;
         }
     }
