@@ -5,6 +5,8 @@
 <img width="702" height="393" alt="image" src="https://github.com/user-attachments/assets/bb0b1a9d-7314-4195-a41b-04481360c516" />
 
 
+
+
 ## コンセプト
 叫びでぶつかる、すれちがい通信。自分の叫び声と動きを持ったキャラが、すれちがった相手と戦います。
 
@@ -61,6 +63,8 @@
 
 <img width="419" height="238" alt="image" src="https://github.com/user-attachments/assets/375bb350-f614-4a3a-87b3-b050299a20f3" />
 
+![alt text](<スクリーンショット 2026-12-12 164636.png>)
+![alt text](<スクリーンショット 2026-12-12 164617.png>)
 
 ## 開発体制
 
