@@ -112,7 +112,6 @@ public class ShoutCharacter : MonoBehaviour
     {
         face ??= new Face();
         if (faceParts == null) FindFaceParts(); // 動き出す前（Tポーズ）の位置を覚える
-        var block = new MaterialPropertyBlock();
         foreach (var part in faceParts)
         {
             var (folder, name, number, x, y) = part.kind switch
@@ -124,8 +123,8 @@ public class ShoutCharacter : MonoBehaviour
             var texture = Resources.Load<Texture2D>($"Face/{folder}/{name}_{number}");
             if (texture != null)
             {
-                block.SetTexture("_BaseMap", texture);
-                part.renderer.SetPropertyBlock(block);
+                // 材質に直接入れる（MaterialPropertyBlock だと Android で四角く真っ黒になったため。まっちゃん）
+                part.renderer.material.SetTexture("_BaseMap", texture);
             }
             // サーバーから来た値なので、顔からはみ出さない範囲に収める
             part.renderer.transform.localPosition = part.rest
