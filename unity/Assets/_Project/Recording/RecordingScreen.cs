@@ -35,7 +35,7 @@ public class RecordingScreen : MonoBehaviour
     ShoutCharacter character;
     SendResult result;       // null でない間は「はい／いいえ」を待っている
     bool playing, judging, helpOpen;
-    Texture2D cameraIcon, micIcon, headphonesIcon, helpIcon, ring;
+    Texture2D cameraIcon, micIcon, headphonesIcon, helpIcon, ring, backIcon;
     RectTransform shadow;    // キャラの足元の影
 
     static GUISkin skin;     // この画面だけの見た目（ほかの画面のボタンは変えない）。static なのは、画面を移った後の自動の掃除で画像が消えないようにするため
@@ -69,6 +69,7 @@ public class RecordingScreen : MonoBehaviour
         headphonesIcon = Resources.Load<Texture2D>("RecordingIcons/rec_headphones");
         helpIcon = Resources.Load<Texture2D>("RecordingIcons/rec_help");
         ring = Resources.Load<Texture2D>("RecordingIcons/rec_ring");
+        backIcon = Resources.Load<Texture2D>("RecordingIcons/rec_back"); // もどる（イハ）
         MakeBackground();
 
         serverUrl = UserSession.ServerUrl;
@@ -185,7 +186,9 @@ public class RecordingScreen : MonoBehaviour
             if (result == null) StartCoroutine(Preview()); else PlayCharacter();
         }
         GUI.enabled = editing;
-        if (sent && result == null && GUI.Button(new Rect(right - 96, 20, 84, 40), "広場へ")) GoToPlaza();
+        // メニューの「叫び直す」から来た時は、送る前でも広場にもどれる（イハ）
+        if (sent && result == null && PressButton.Text(new Rect(right - 96, 20, 84, 40), "広場へ")) GoToPlaza();
+        else if (!sent && CanGoBack && result == null && PressButton.Icon(new Rect(right - 68, 10, 56, 56), backIcon, editing)) GoToPlaza();
         GUI.enabled = true;
 
         var small = new GUIStyle(GUI.skin.label) { fontSize = 14, alignment = TextAnchor.MiddleLeft };
@@ -200,7 +203,7 @@ public class RecordingScreen : MonoBehaviour
         GUI.enabled = editing;
         shout = PhoneTextField.Draw(new Rect(14, 350, right - 118, 38), "shout", shout, 50);
         GUI.enabled = editing && audioPath != null && shout.Trim() != "" && serverUrl.Trim() != "";
-        if (GUI.Button(new Rect(right - 98, 350, 88, 38), "送信")) StartCoroutine(Send());
+        if (PressButton.Text(new Rect(right - 98, 350, 88, 38), "送信")) StartCoroutine(Send());
         GUI.enabled = true;
         if (editing && audioPath != null && serverUrl.Trim() == "") message = "接続先がありません。キャラを作り直してください";
     }
@@ -219,8 +222,8 @@ public class RecordingScreen : MonoBehaviour
         var font = Resources.Load<Font>(BattleView.MoveFont(result.trait));
         Center(new Rect(left + 6, 294, width - 12, 42), result.move_name, font, 32);
         Center(new Rect(left, 334, width, 22), "こちらでよろしいですか？", null, 16);
-        if (GUI.Button(new Rect(left + 8, 358, width / 2 - 12, 34), "はい")) GoToPlaza();
-        if (GUI.Button(new Rect(left + width / 2 + 4, 358, width / 2 - 12, 34), "いいえ"))
+        if (PressButton.Text(new Rect(left + 8, 358, width / 2 - 12, 34), "はい")) GoToPlaza();
+        if (PressButton.Text(new Rect(left + width / 2 + 4, 358, width / 2 - 12, 34), "いいえ"))
         {
             ShoutPlayer.Stop();
             playing = false;
@@ -313,16 +316,8 @@ public class RecordingScreen : MonoBehaviour
     }
 
     // 丸いアイコンのボタン。押せない時は薄くする
-    static bool Icon(Rect area, Texture2D icon, bool enabled)
-    {
-        GUI.enabled = enabled;
-        bool pressed = GUI.Button(area, GUIContent.none, GUIStyle.none);
-        GUI.enabled = true;
-        GUI.color = new Color(1, 1, 1, enabled ? 1f : 0.35f);
-        if (icon != null) GUI.DrawTexture(area, icon);
-        GUI.color = Color.white;
-        return pressed;
-    }
+    // 押している間は沈む（イハ：PressButton にまとめた）
+    static bool Icon(Rect area, Texture2D icon, bool enabled) => PressButton.Icon(area, icon, enabled);
 
     // 真ん中に1行で書く。入りきらなければ文字を小さくする
     static void Center(Rect area, string text, Font font, int size)
@@ -334,8 +329,12 @@ public class RecordingScreen : MonoBehaviour
         GUI.Label(area, text, style);
     }
 
+    /// <summary>広場のメニュー（叫び直す）から来た時 true（イハ：BattleMenu が入れる）。初めての登録では false のまま</summary>
+    public static bool CanGoBack;
+
     void GoToPlaza()
     {
+        CanGoBack = false;
         ShoutPlayer.Stop();
         if (Application.CanStreamedLevelBeLoaded("Forest")) SceneFade.Load("Forest");
     }
